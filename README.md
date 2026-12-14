@@ -1,0 +1,100 @@
+# Deep Agent Server (general chat agent)
+
+TypeScript backend for a general-purpose DeepAgents/LangGraph chat agent with
+chat-attachment tools. This repository was split from a combined server; the
+vocabulary image generator now lives in the separate `vocabulary-image-agent`
+repository. The two servers are not run at the same time, so both use the same
+default LangGraph port sequentially.
+
+## Graph
+
+`langgraph.json` exposes one graph:
+
+| Graph id | Source | Purpose |
+| --- | --- | --- |
+| `agent` | `src/agent.ts` | General-purpose chat agent with image, audio, PDF and text attachment tools. |
+
+## Attachments
+
+The chat UI may append a `[[CHAT_ATTACHMENTS]]` reference to the human message.
+The agent exposes:
+
+- `fetch_image` for `kind: "image"` attachments (vision model);
+- `fetch_audio` for `kind: "audio"` attachments (OpenRouter transcription);
+- `fetch_pdf` for `kind: "pdf"` attachments (text extraction with Unpdf,
+  page-range confirmation for large documents);
+- `fetch_text` for `kind: "text"` attachments (strict UTF-8, truncation marker).
+
+All attachment tools share the same security rules: only origins listed in
+`FETCH_FILE_ALLOWED_ORIGINS` and paths `/api/files/<uuid>` are allowed;
+downloads use `redirect: "error"`, size/time limits and format validation
+(magic bytes, or strict UTF-8 for text); expected failures are returned as
+tool results so the graph can continue.
+
+> **Duplicated code:** the `fetch_image` chain (`src/tools/fetch_image*`,
+> `src/tools/ports.ts`, `src/tools/attachment-reader.ts`,
+> `src/tools/chat-attachments.ts`, `src/lib/attachment-download.ts`) also
+> exists in the `vocabulary-image-agent` repository. Security fixes to the
+> attachment download/allowlist logic must be applied to **both** copies.
+
+## Tool architecture
+
+Attachment tools follow a factory + ports + composition root pattern:
+
+- `src/tools/ports.ts` defines `AttachmentReader`, `VisionModelFactory`,
+  `Transcriber`, `PdfExtractor` and shared error/result contracts.
+- `src/tools/fetch_*.tool.ts` are portable factories: they never read
+  `process.env` and never import models or storage adapters.
+- `src/tools/fetch_*.ts` are composition roots: they read environment
+  settings, inject models/adapters, and export the tool instances used by
+  the graph.
+- `src/tools/attachment-reader.ts` is the HTTP attachment adapter
+  (allowlist validation plus download).
+- `src/services/` holds the OpenRouter transcription and Unpdf PDF
+  extraction adapters.
+
+## Setup
+
+Requirements: Node.js 24+.
+
+```bash
+npm install
+cp .env.example .env
+# set OPENROUTER_API_KEY
+# set FETCH_FILE_ALLOWED_ORIGINS for attachments
+# set VISION_MODEL for images and AUDIO_TRANSCRIPTION_MODEL for audio
+```
+
+## Commands
+
+```bash
+npm run dev        # start LangGraph Dev
+npm run typecheck  # tsc --noEmit
+npm test           # vitest run
+```
+
+Attachment settings are read when their composition roots are imported;
+restart `npm run dev` after changing `.env`. See `.env.example` for the full
+environment variable list.
+
+## Project layout
+
+```text
+src/
+  agent.ts                 # general-purpose graph
+  agent.test.ts
+  lib/                     # attachment download
+  models/models.ts         # central chat/vision model configuration
+  services/                # OpenRouter transcription + PDF text extraction
+  tools/
+    ports.ts               # portable tool contracts
+    attachment-reader.ts   # HTTP attachment adapter
+    chat-attachments.ts    # pure [[CHAT_ATTACHMENTS]] parser
+    audio-format.ts, page-range.ts, pdf-format.ts, text-format.ts
+    fetch_image.tool.ts + fetch_image.ts   # portable factory + composition root
+    fetch_audio.tool.ts + fetch_audio.ts
+    fetch_pdf.tool.ts + fetch_pdf.ts
+    fetch_text.tool.ts + fetch_text.ts
+langgraph.json             # graph registry (agent only)
+plans/                     # historical implementation plans
+```

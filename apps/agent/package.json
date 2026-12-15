@@ -1,0 +1,34 @@
+{
+  "name": "deep-agent-server",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "dev": "npx @langchain/langgraph-cli dev --no-browser",
+    "dev:clean": "node -e \"fs.rmSync('.langgraph_api', { recursive: true, force: true })\" && npx @langchain/langgraph-cli dev --no-browser"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "@langchain/core": "^1.4.1",
+    "@langchain/langgraph": "^1.7.5",
+    "@langchain/openrouter": "^0.4.25",
+    "deepagents": "^1.17.0",
+    "dotenv": "^18.0.10",
+    "sharp": "^0.35.5",
+    "unpdf": "^2.2.3",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@langchain/langgraph-cli": "^1.8.0",
+    "vitest": "^5.1.2"
+  },
+  "allowScripts": {
+    "esbuild@0.28.2": true
+  }
+}

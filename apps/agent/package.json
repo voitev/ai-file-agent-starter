@@ -15,7 +15,7 @@
   "license": "ISC",
   "type": "commonjs",
   "dependencies": {
-    "@langchain/core": "^1.4.1",
+    "@langchain/core": "^1.5.4",
     "@langchain/langgraph": "^1.7.5",
     "@langchain/openrouter": "^0.4.25",
     "deepagents": "^1.17.0",

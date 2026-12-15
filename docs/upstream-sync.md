@@ -39,6 +39,22 @@ Recorded at skeleton creation (stage 1):
   shadcn/slate design tokens for design reviews. No visual redesign.
 - `AGENTS.md` cleaned of stale `examples/demo-agent` / `demo:*`
   references left over from the skeleton cleanup (stage 1.5).
+- `next` updated `16.2.6` → `16.5.1` and `eslint-config-next`
+  `16.1.6` → `16.5.1` (pre-stage-2 security microstep, 2026-12-15): later
+  16.x security advisories affect the installed version (among them a
+  Middleware/Proxy bypass fixed in `16.2.11` and an HttpOnly-cookie
+  exposure on Edge routes fixed in `16.4.5` — the exact surfaces stage 5
+  builds on with `proxy.ts` and the `demo_session` cookie). React stays
+  pinned at `19.1.0` (peer-satisfied by both versions). The update also
+  removes the previous `next`/`eslint-config-next` version skew.
+  `pnpm verify` passes on `16.5.1`; `pnpm audit` reports no advisories
+  for `next`. Runtime smoke on the updated version (web dev server +
+  agent): the chat UI renders, a text exchange completes, and file
+  upload via `/api/uploads` works; `/_next/mcp` reports
+  `get_compilation_issues` empty and `get_errors` clean. `apps/web/AGENTS.md` gained the `nextjs-agent-rules` /
+  `nextjs-agent-upgrade` managed blocks that `next dev` on 16.5
+  auto-generates there (reverting them just re-dirties the tree on the
+  next dev run, so they are committed with this change).
 
 Later divergences (file types, DOCX, Vercel Blob storage, authorization)
 are demo features developed here and exported at release time; they are

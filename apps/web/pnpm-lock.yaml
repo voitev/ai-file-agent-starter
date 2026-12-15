@@ -186,11 +186,11 @@ importers:
   .:
     dependencies:
       '@langchain/core':
-        specifier: ^1.5.1
-        version: 1.5.1(openai@7.69.0(undici@6.29.2)(ws@8.23.1)(zod@4.6.7))(ws@8.23.1)
+        specifier: ^1.5.4
+        version: 1.5.4(openai@7.69.0(undici@6.29.2)(ws@8.23.1)(zod@4.6.7))(ws@8.23.1)
       '@langchain/langgraph-sdk':
         specifier: ^1.17.0
-        version: 1.17.0(@langchain/core@1.5.1(openai@7.69.0(undici@6.29.2)(ws@8.23.1)(zod@4.6.7))(ws@8.23.1))(react-dom@19.1.0(react@19.1.0))(react@19.1.0)
+        version: 1.17.0(@langchain/core@1.5.4(openai@7.69.0(undici@6.29.2)(ws@8.23.1)(zod@4.6.7))(ws@8.23.1))(react-dom@19.1.0(react@19.1.0))(react@19.1.0)
       '@radix-ui/colors':
         specifier: ^1.0.0
         version: 1.0.1
@@ -853,8 +853,8 @@ packages:
   '@jridgewell/trace-mapping@0.3.31':
     resolution: {integrity: sha512-zzNR+SdQSDJzc8joaeP8QQoCQr8NuYx2dIIytl1QeBEZHJ9uW6hebsrYgbz8hJwUQao3TWCMtmfV8Nu1twOLAw==}
 
-  '@langchain/core@1.5.1':
-    resolution: {integrity: sha512-vPtTZGYxzpJBDJ4BHkPJZpC4+ceAFl+Fs1YCXy2VQiUsPRvNEJmXIE/sJLza5MroKRltPLMfJ/qIsSPHqUBr1w==}
+  '@langchain/core@1.5.4':
+    resolution: {integrity: sha512-q2uxvUAa0jI/P7keD2jD+3862D34hQJca4nSYT2/hlobNsp9aW3yGsqhYUCq8QjmbVN1bwrb89JZOsXOMNh7og==}
     engines: {node: '>=20'}
 
   '@langchain/langgraph-sdk@1.17.0':
@@ -4674,7 +4674,7 @@ snapshots:
       '@jridgewell/resolve-uri': 3.1.2
       '@jridgewell/sourcemap-codec': 1.5.5
 
-  '@langchain/core@1.5.1(openai@7.69.0(undici@6.29.2)(ws@8.23.1)(zod@4.6.7))(ws@8.23.1)':
+  '@langchain/core@1.5.4(openai@7.69.0(undici@6.29.2)(ws@8.23.1)(zod@4.6.7))(ws@8.23.1)':
     dependencies:
       '@cfworker/json-schema': 4.1.7
       '@standard-schema/spec': 1.1.0
@@ -4690,9 +4690,9 @@ snapshots:
       - openai
       - ws
 
-  '@langchain/langgraph-sdk@1.17.0(@langchain/core@1.5.1(openai@7.69.0(undici@6.29.2)(ws@8.23.1)(zod@4.6.7))(ws@8.23.1))(react-dom@19.1.0(react@19.1.0))(react@19.1.0)':
+  '@langchain/langgraph-sdk@1.17.0(@langchain/core@1.5.4(openai@7.69.0(undici@6.29.2)(ws@8.23.1)(zod@4.6.7))(ws@8.23.1))(react-dom@19.1.0(react@19.1.0))(react@19.1.0)':
     dependencies:
-      '@langchain/core': 1.5.1(openai@7.69.0(undici@6.29.2)(ws@8.23.1)(zod@4.6.7))(ws@8.23.1)
+      '@langchain/core': 1.5.4(openai@7.69.0(undici@6.29.2)(ws@8.23.1)(zod@4.6.7))(ws@8.23.1)
       '@langchain/protocol': 0.0.21
       '@types/json-schema': 7.0.15
       p-queue: 9.3.5

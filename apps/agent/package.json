@@ -18,7 +18,7 @@
     "@langchain/core": "^1.4.1",
     "@langchain/langgraph": "^1.7.5",
     "@langchain/openrouter": "^0.4.25",
-    "deepagents": "^1.17.0",
+    "deepagents": "^1.17.3",
     "dotenv": "^18.0.10",
     "mammoth": "^1.13.1",
     "sharp": "^0.35.5",

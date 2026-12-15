@@ -16,7 +16,8 @@ default LangGraph port sequentially.
 
 ## Attachments
 
-The chat UI may append a `[[CHAT_ATTACHMENTS]]` reference to the human message.
+The paired chat UI is `voitev/deep-agents-ui`. It may append a
+`[[CHAT_ATTACHMENTS]]` reference to the human message.
 The agent exposes:
 
 - `fetch_image` for `kind: "image"` attachments (vision model);

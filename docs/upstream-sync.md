@@ -35,9 +35,36 @@ Recorded at skeleton creation (stage 1):
   removed from `voitev/deep-agent-server` by the stage-8 export. The
   backend showcase keeps a stub pointing at the canonical plan.
 
+- `DESIGN.md` added at the app root (stage 1.5): records the existing
+  shadcn/slate design tokens for design reviews. No visual redesign.
+- `AGENTS.md` cleaned of stale `examples/demo-agent` / `demo:*`
+  references left over from the skeleton cleanup (stage 1.5).
+
 Later divergences (file types, DOCX, Vercel Blob storage, authorization)
 are demo features developed here and exported at release time; they are
 documented in the stage docs as they land.
+
+## Project tooling skills (stage 1.5)
+
+Web-development OpenCode skills are vendored copies at the monorepo root
+in `.agents/skills/`, pinned by `skills-lock.json`. They sit outside both
+subtree prefixes, so release exports never carry them into the showcases.
+
+| Skill | Source | Installed |
+| --- | --- | --- |
+| `next-dev-loop`, `next-bundle-optimizer`, `next-performance` | `vercel/next.js` @ `826bd01` | 2026-12-15 |
+| `vercel-react-best-practices`, `web-design-guidelines` | `vercel-labs/agent-skills` @ `18e8440` | 2026-12-15 |
+
+Install mode is **copy** (never symlink — this repository is public).
+Update procedure: re-run the `skills add … --copy` commands from the
+root `AGENTS.md`, review the diff like any upstream change, refresh the
+table above, and run `npm run verify`.
+
+The `next-devtools` MCP server is configured in the root
+`opencode.jsonc` with a pinned version (`next-devtools-mcp@0.4.2` at
+install time); bump it deliberately, not via `@latest`. The
+`agent-browser` skill is intentionally not vendored — the `browse` MCP
+already covers browser verification on the maintainer's machine.
 
 ## Manual upstream sync procedure
 

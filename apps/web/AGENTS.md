@@ -3,8 +3,9 @@
 ## Project
 
 - Standalone Next.js 16 / React 19 chat UI for a LangGraph / DeepAgents deployment.
-- `examples/demo-agent` is a small text-only demo backend: a mood analyzer with a
-  `propose_mood` HITL tool and model-generated ASCII art. It does not read attachments.
+- The backend is the monorepo sibling `apps/agent` (in `ai-file-agent-starter`);
+  this app has no demo backend of its own. (The old `examples/demo-agent` was
+  removed when the starter skeleton was created.)
 - The frontend has no agent API routes. The only server code is local attachment
   storage (`POST /api/uploads`, `GET /api/files/[id]`).
 - Runtime configuration comes from browser `localStorage` (`deep-agent-config`) and
@@ -17,18 +18,18 @@ Use pnpm. Node 24 is expected (`.nvmrc` and CI).
 ```bash
 pnpm install
 pnpm dev              # Next.js dev server
-pnpm demo:dev         # demo backend: langgraphjs dev
 pnpm lint
 pnpm lint:fix
 pnpm format
 pnpm format:check
-pnpm typecheck        # frontend + demo backend
-pnpm demo:typecheck
+pnpm typecheck
 pnpm verify           # format, lint, typecheck, build
 ```
 
-There is no automated test suite. The demo is verified manually with
-`examples/demo-agent/README.md`.
+There is currently no automated test suite in this app. Manual demo
+verification uses the monorepo sibling agent (`apps/agent`) and the
+starter plan's demo scenarios; unit tests for `src/lib/uploads` are
+planned in stage 2 of the monorepo plan.
 
 ## Architecture
 
@@ -73,4 +74,6 @@ There is no automated test suite. The demo is verified manually with
 - Do not bulk-update dependencies.
 - Make focused changes and run `pnpm verify` before reporting completion.
 - Do not commit `.env`, `.data`, `.next`, `node_modules`, or `.langgraph_api`.
-- Do not claim that the demo agent reads attachments or that automated tests exist.
+- Do not claim that this app reads attachments itself: file-reading tools live
+  in `apps/agent`; this app only uploads, stores, and serves files. Do not
+  claim automated tests exist here until stage 2 adds them.

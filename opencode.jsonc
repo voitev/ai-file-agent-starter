@@ -1,0 +1,19 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+
+  // Next.js Devtools MCP (stage 1.5). Version is pinned for reproducibility;
+  // the server only works while the web dev server is running
+  // (`npm run dev:web` from this root, default port 3000) because it reads
+  // the Next 16 `/_next/mcp` endpoint. If the dev server port changes,
+  // restart it on 3000 or expect this MCP to be unreachable.
+  // No model/provider config here — personal credentials never go into this
+  // public starter repository.
+  "mcp": {
+    "servers": {
+      "next-devtools": {
+        "type": "local",
+        "command": ["npx", "-y", "next-devtools-mcp@0.4.2"]
+      }
+    }
+  }
+}

@@ -10,7 +10,9 @@ canonical development monorepo; the public `voitev/deep-agents-ui` and
 ```text
 apps/web    Next.js chat UI (pnpm) — uploads, attachment storage, chat client
 apps/agent  LangGraph agent with fetch_image / fetch_audio / fetch_pdf / fetch_text tools (npm)
+plans/      canonical development plan for this starter (stage 1.5 relocated it here)
 docs/       architecture, upstream sync, file handling, demo scenarios
+.agents/    project OpenCode skills for web work (stage 1.5)
 ```
 
 ## Local quickstart
@@ -44,3 +46,16 @@ Root shortcuts: `npm run dev:agent`, `npm run dev:web`, `npm run verify`
 
 See `docs/upstream-sync.md` for how this monorepo relates to the public
 showcase repositories and to the upstream `langchain-ai/deep-agents-ui`.
+
+## AI-assisted development (OpenCode)
+
+Run OpenCode from the repository root so it picks up the root
+`AGENTS.md`, the project skills in `.agents/skills/` (`next-dev-loop`,
+`vercel-react-best-practices`, `web-design-guidelines`,
+`next-performance`, `next-bundle-optimizer` — pinned by
+`skills-lock.json`) and the `next-devtools` MCP server from
+`opencode.jsonc`. The MCP version is pinned (`next-devtools-mcp@0.4.2`)
+and only answers while `npm run dev:web` is running on port 3000.
+Check with `/skills` and `/mcps` inside OpenCode. Skill sources and
+the update procedure are documented in `docs/upstream-sync.md`;
+web design tokens are recorded in `apps/web/DESIGN.md`.

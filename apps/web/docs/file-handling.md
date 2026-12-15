@@ -4,16 +4,20 @@ The attachment pipeline is a frontend feature. This app only uploads, stores, an
 serves files; the optional tools that read attachments live in the monorepo sibling
 `apps/agent` and are described in [backend-contract.md](backend-contract.md).
 
-This is a local-development implementation, not a production file service.
+This is a demo-grade file service with real authentication and ownership checks, not a
+production media pipeline: there is no retention policy, no antivirus scan, and no
+per-user quota.
 
 ## Flow
 
 ```text
-Browser
+Browser (session cookie)
   -> POST /api/uploads (multipart/form-data)
-  -> .data/uploads/<uuid>.bin + <uuid>.json
+  -> FileStorage: .data/uploads/<uuid>.bin + <uuid>.json   (local)
+                  or private Blob attachments/<uuid>.bin + .json (vercel-blob)
   -> human message contains [[CHAT_ATTACHMENTS]]{...}[[/CHAT_ATTACHMENTS]]
-  -> an optional backend tool may download GET /api/files/<uuid> with fetchUrl
+  -> the agent tool downloads GET /api/files/<uuid>
+     with x-agent-service-token (no user session)
 ```
 
 The frontend never sends binary data to LangGraph. The agent receives a textual

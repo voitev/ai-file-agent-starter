@@ -5,10 +5,11 @@ deployment and where the frontend/backend boundary is.
 
 ## Overview
 
-- The frontend is a standalone Next.js 16 / React 19 application. All page code is
-  client-side (`"use client"`).
-- The agent backend is a separate LangGraph deployment. The repository ships a small
-  demo backend in `examples/demo-agent`.
+- The frontend is a standalone Next.js 16 / React 19 application. Page code is
+  client-side (`"use client"`); server code exists only for auth and attachment
+  storage.
+- The agent backend is a separate LangGraph deployment. In the starter monorepo it is
+  `apps/agent`; any deployment with a `messages` channel works.
 - The UI never sends attachment binaries to LangGraph. Files are uploaded to the
   Next.js app and referenced from the human message as a text block.
 - Runtime configuration is stored in browser `localStorage` under
@@ -33,15 +34,17 @@ src/app/page.tsx
 actions (`sendMessage`, `stopStream`, `resumeInterrupt`). Components read it through
 `useChatContext()`. `src/providers/ChatProvider.tsx` is only a wrapper.
 
-The demo backend is a normal LangGraph graph:
+The reference backend is a normal LangGraph graph:
 
 ```text
-examples/demo-agent/src/agent.ts
+apps/agent/src/agent.ts
   -> createDeepAgent
   -> model (OpenRouter)
-  -> tools: propose_mood
-  -> interruptOn: propose_mood
+  -> tools: fetch_image, fetch_audio, fetch_pdf, fetch_docx, fetch_text
 ```
+
+It has no HITL-gated tool of its own; the UI supports interrupts for any deployment
+that emits them.
 
 ## Frontend and backend boundary
 
@@ -51,8 +54,9 @@ examples/demo-agent/src/agent.ts
   `reconnectOnMount`, and `fetchStateHistory`.
 - `useThreads` creates its own SDK `Client` from saved configuration for SWR. If you
   change auth, headers, or the config shape, update both places.
-- The frontend has no agent API routes. The only server code is local attachment
-  storage (`POST /api/uploads`, `GET /api/files/[id]`).
+- The frontend has no agent API routes. Server code is limited to auth
+  (`/api/auth/login`, `/api/auth/logout`, `src/proxy.ts`) and attachment storage
+  (`POST /api/uploads`, `GET /api/files/[id]`).
 
 ## Threads
 
@@ -102,12 +106,10 @@ When a graph interrupts for human approval, the interrupt value contains:
 
 ```json
 {
-  "actionRequests": [
-    { "name": "propose_mood", "args": {}, "description": "..." }
-  ],
+  "actionRequests": [{ "name": "some_tool", "args": {}, "description": "..." }],
   "reviewConfigs": [
     {
-      "actionName": "propose_mood",
+      "actionName": "some_tool",
       "allowedDecisions": ["approve", "edit", "reject"]
     }
   ]
@@ -122,28 +124,36 @@ Duplicate same-name calls in one interrupt are ambiguous.
 
 ## Attachments
 
-The attachment pipeline is a frontend feature:
+1. The browser uploads a file to `POST /api/uploads` (session required).
+2. The server validates the bytes, then stores them through `FileStorage`: local
+   `.data/uploads` by default, or private Vercel Blob when `STORAGE_DRIVER=vercel-blob`.
+3. The human message carries a `[[CHAT_ATTACHMENTS]]...[[/CHAT_ATTACHMENTS]]` text
+   block with metadata and an absolute `fetchUrl`, and the uploader's email is stored
+   as `ownerEmail`.
+4. The backend reads the file from `GET /api/files/<uuid>`, authorized either by the
+   owner's session or by the shared `x-agent-service-token` header, and exposes it to
+   the model through `fetch_image`, `fetch_audio`, `fetch_pdf`, `fetch_docx`, and
+   `fetch_text`.
 
-1. The browser uploads a file to `POST /api/uploads`.
-2. The file is stored locally under `.data/uploads` by default.
-3. The human message contains a `[[CHAT_ATTACHMENTS]]...[[/CHAT_ATTACHMENTS]]` text
-   block with metadata and an absolute `fetchUrl`.
-4. A backend may implement `fetch_image`, `fetch_audio`, `fetch_pdf`, and `fetch_text`
-   to read the file.
+See [file-handling.md](file-handling.md) and [backend-contract.md](backend-contract.md).
 
-The bundled demo agent is text-only and does not implement these tools. It tells the
-user to paste text instead. See [file-handling.md](file-handling.md) and
-[backend-contract.md](backend-contract.md).
+## Auth
 
-## Demo backend
+- `ALLOWED_EMAILS` lists who may sign in; everyone shares one bcrypt-hashed password.
+- The session is a signed JWT in the httpOnly `demo_session` cookie.
+- `src/proxy.ts` (Next 16 renamed middleware to proxy) redirects unauthenticated pages
+  to `/login` and answers `401` for API routes; route handlers repeat the checks.
+- Details and the security model: [configuration.md](configuration.md) and
+  [file-handling.md](file-handling.md).
 
-`examples/demo-agent` is a minimal DeepAgents graph:
+## Reference agent
 
-- `propose_mood({ mood, reason })` is gated by HITL.
-- After approve or edit, the tool returns the confirmed mood and reason.
-- The model then generates a small ASCII drawing for that mood.
-- Reject skips the tool and lets the model ask for clarification.
-- No attachment tools, vision, transcription, or PDF extraction are included.
+`apps/agent` in the starter monorepo is a general-purpose DeepAgents graph:
+
+- tools: `fetch_image`, `fetch_audio`, `fetch_pdf`, `fetch_docx`, `fetch_text`;
+- PDF text extraction with a page-range confirmation for large documents;
+- DOCX extraction with mammoth; text extraction with strict UTF-8;
+- no filesystem access to the host: attachments are read over HTTP only.
 
 ## Configuration
 
@@ -157,14 +167,11 @@ See [configuration.md](configuration.md) for the full table.
 
 ## Integration boundary
 
-To use this UI with a real agent:
+To use this UI with your own agent:
 
-1. Replace `examples/demo-agent` with your LangGraph deployment.
+1. Deploy a LangGraph graph that implements the `messages` channel.
 2. Set the deployment URL and assistant ID in Settings or `NEXT_PUBLIC_*` values.
-3. Implement the state keys your UI needs (`messages`, and optionally `todos`, `files`,
-   `ui`).
-4. If you want attachments, implement the optional tools in
-   [backend-contract.md](backend-contract.md).
-5. Select durable storage with `STORAGE_DRIVER=vercel-blob` (or add another
-   `FileStorage` adapter) and add authentication before exposing the upload routes
-   publicly.
+3. Implement the optional attachment tools if you want the agent to read files; they
+   must call `GET /api/files/<uuid>` with the shared service token.
+4. Configure storage (`STORAGE_DRIVER`) and auth (`ALLOWED_EMAILS`, `AUTH_SECRET`)
+   before exposing the app publicly.

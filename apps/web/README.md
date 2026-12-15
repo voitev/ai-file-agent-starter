@@ -1,12 +1,13 @@
 # Deep Agents UI
 
-A starter template for building a chat UI on top of a DeepAgents / LangGraph deployment.
-It is based on [langchain-ai/deep-agents-ui](https://github.com/langchain-ai/deep-agents-ui)
-(MIT) and adds a small text-only demo agent for local development.
+Next.js 16 / React 19 chat UI for a DeepAgents / LangGraph deployment, with
+authenticated file attachments. Based on
+[langchain-ai/deep-agents-ui](https://github.com/langchain-ai/deep-agents-ui) (MIT).
 
-The frontend is a standalone Next.js application. It connects to a separately running
-LangGraph deployment; the bundled demo is started with `pnpm demo:dev` from
-`examples/demo-agent`.
+This app is developed as `apps/web` in the
+[`ai-file-agent-starter`](https://github.com/voitev/ai-file-agent-starter) monorepo,
+next to the reference agent (`apps/agent`) that reads the attachments. The agent is a
+separate LangGraph deployment; this repository contains only the frontend.
 
 ## Features
 
@@ -14,86 +15,79 @@ LangGraph deployment; the bundled demo is started with `pnpm demo:dev` from
 - DeepAgents state: `todos` and `files`.
 - Tool calls and subagents rendered in the chat.
 - HITL approval cards with approve, edit, reject, and resume after reload.
-- Attachment upload UI for images, audio, PDF, and TXT. The bundled demo agent is
-  text-only and does not read attachments; the upload and storage pipeline is a
-  frontend feature.
-- Local attachment storage for development.
+- Attachment upload for images, audio, PDF, DOCX, and text-like files, validated on
+  the server by magic bytes.
+- Allowlist sign-in with a shared demo password and an httpOnly session cookie.
+- Per-file ownership: a file is served to its owner or to the agent's service token.
+- Pluggable storage: local filesystem for development, private Vercel Blob for
+  durable deployments.
 - Settings dialog with `NEXT_PUBLIC_*` defaults and browser-local overrides.
 
 ## Architecture
 
 ```text
 Browser
+  -> /login                     allowlist + shared demo password
   -> src/app/page.tsx
   -> ClientProvider -> ChatProvider -> useChat -> ChatInterface
-  -> POST /api/uploads / GET /api/files/[id]   (local attachment storage)
+  -> POST /api/uploads / GET /api/files/[id]   (local or Vercel Blob storage)
 
-LangGraph deployment (examples/demo-agent)
+LangGraph deployment (for example apps/agent in the starter monorepo)
   -> graph "agent"
-  -> propose_mood (HITL) -> model-generated ASCII art
+  -> fetch_image / fetch_audio / fetch_pdf / fetch_docx / fetch_text
 ```
 
 See [docs/architecture.md](docs/architecture.md) for the data flow and the
-frontend/backend boundary.
+frontend/backend boundary, and [docs/backend-contract.md](docs/backend-contract.md) for
+the message format.
 
 ## Prerequisites
 
-- Node.js 24
+- Node.js 24 (`.nvmrc`)
 - pnpm
-- An OpenRouter API key for the bundled demo backend
-- Optional: a LangSmith API key
+- A LangGraph deployment to talk to (the starter's `apps/agent`, or your own)
+- Optional: a Vercel Blob store for durable attachment storage
 
 ## Quick start
 
 ```bash
 pnpm install
-
-# Optional frontend defaults. You can also configure everything in Settings.
 cp .env.example .env.local
-
-# Demo backend configuration.
-cp examples/demo-agent/.env.example examples/demo-agent/.env
-# Set OPENROUTER_API_KEY in examples/demo-agent/.env.
 ```
 
-Run the demo backend and the frontend in separate terminals:
+Set at least `ALLOWED_EMAILS`, `DEMO_PASSWORD_HASH` and `AUTH_SECRET` in `.env.local`
+(see [docs/configuration.md](docs/configuration.md); the app fails closed without them),
+then:
 
 ```bash
-# terminal 1
-pnpm demo:dev
-
-# terminal 2
 pnpm dev
 ```
 
-Open <http://localhost:3000>, open **Settings**, and use:
+Open <http://127.0.0.1:3000>, sign in, and — if the Settings dialog appears — use the
+deployment URL and assistant ID of your backend (`http://127.0.0.1:2024` and `agent`
+for the starter agent).
 
-- Deployment URL: `http://127.0.0.1:2024`
-- Assistant ID: `agent`
+To run the full stack with attachments, start the starter agent as well:
 
-Send a short paragraph, approve or edit the proposed mood, and the agent will draw a
-small ASCII picture for the confirmed mood.
+```bash
+npm --prefix ../agent run dev
+```
 
-## Configuration
-
-Runtime configuration is resolved as:
-
-1. Values saved by the **Settings** dialog in browser `localStorage`
-   (`deep-agent-config`).
-2. `NEXT_PUBLIC_*` environment defaults from `.env.local`.
-
-See [docs/configuration.md](docs/configuration.md) for the full environment table.
+and keep `AGENT_FILE_SERVICE_TOKEN` identical on both sides.
 
 ## Checks
 
 ```bash
-pnpm typecheck       # frontend + demo backend
-pnpm demo:typecheck
-pnpm verify          # format, lint, typecheck, build
+pnpm format:check
+pnpm lint
+pnpm typecheck
+pnpm test            # vitest: uploads, auth, session, rate limit
+pnpm verify          # all of the above plus build
 ```
 
-There is no automated test suite in v0.1.0. The demo is verified with the manual
-scenarios in [examples/demo-agent/README.md](examples/demo-agent/README.md).
+Automated tests cover `src/lib/uploads` and `src/lib/auth`. Modules that import
+`next/*` (route handlers, `proxy.ts`) are covered by runtime smoke checks, not by unit
+tests.
 
 ## Documentation
 
@@ -101,7 +95,7 @@ scenarios in [examples/demo-agent/README.md](examples/demo-agent/README.md).
 - [Architecture](docs/architecture.md)
 - [Configuration](docs/configuration.md)
 - [HITL and tool approvals](docs/hitl.md)
-- [File handling and local storage](docs/file-handling.md)
+- [File handling and storage](docs/file-handling.md)
 - [Backend contract](docs/backend-contract.md)
 - [Roadmap and limitations](docs/roadmap.md)
 - [Contributing](CONTRIBUTING.md)
@@ -110,13 +104,12 @@ scenarios in [examples/demo-agent/README.md](examples/demo-agent/README.md).
 
 ## Known limitations
 
-- No automated tests in v0.1.0.
-- The bundled demo agent is text-only; it does not read uploaded attachments.
-- Attachment storage is local-development only: no authentication, rate limiting,
-  retention policy, or virus scanning.
-- The LangSmith API key is stored in the browser when entered in Settings.
+- Login throttling is in-memory and per instance.
+- No retention policy, orphan cleanup, or virus scanning.
+- The browser talks to the LangGraph deployment directly; login gates the UI and file
+  access, not the agent endpoint.
+- The optional LangSmith API key is stored in the browser when entered in Settings.
 - Duplicate same-name tool calls in one interrupt are ambiguous.
-- The demo model requires an OpenRouter API key.
 
 See [docs/roadmap.md](docs/roadmap.md) for the full list.
 

@@ -1,51 +1,224 @@
 # AI File Agent Starter
 
-Reusable starter: a DeepAgents/LangGraph chat agent (`apps/agent`) plus a
-Next.js chat UI (`apps/web`) with file attachments. This repository is the
-canonical development monorepo; the public `voitev/deep-agents-ui` and
-`voitev/deep-agent-server` repositories are release exports of the two apps.
+Reusable starter for a chat assistant that reads attached files: a
+DeepAgents/LangGraph agent (`apps/agent`) plus a Next.js chat UI
+(`apps/web`) with authenticated uploads and pluggable attachment storage.
 
-## Layout
+This repository is the canonical development monorepo. The public
+`voitev/deep-agents-ui` and `voitev/deep-agent-server` repositories are
+release exports of the two apps; development happens here only.
+
+## What is inside
 
 ```text
-apps/web    Next.js chat UI (pnpm) — uploads, attachment storage, chat client
-apps/agent  LangGraph agent with fetch_image / fetch_audio / fetch_pdf / fetch_text tools (npm)
-plans/      canonical development plan for this starter (stage 1.5 relocated it here)
-docs/       architecture, upstream sync, file handling, demo scenarios
-.agents/    project OpenCode skills for web work (stage 1.5)
+apps/web    Next.js 16 / React 19 chat UI (pnpm)
+            login, uploads, attachment storage (local or Vercel Blob), chat client
+apps/agent  LangGraph / DeepAgents agent (npm)
+            fetch_image, fetch_audio, fetch_pdf, fetch_docx, fetch_text
+plans/      canonical development plan (stage-by-stage)
+docs/       demo scenarios, roadmap, repository topology and upstream sync
+.agents/    project OpenCode skills for web work
 ```
 
-## Local quickstart
+## Architecture
 
-Requires Node.js 24+ and pnpm.
+```text
+Browser
+  -> /login                     allowlist email + shared demo password
+  -> POST /api/uploads          session required; stores ownerEmail
+  -> storage                    local (.data/uploads) or Vercel Blob (private)
+  -> LangGraph deployment       human message + [[CHAT_ATTACHMENTS]] reference
+       -> fetch_* tool          downloads GET /api/files/<uuid>
+                                with x-agent-service-token (no user session)
+  -> answer in the chat
+```
 
-1. Agent (port 2024):
+Key properties:
 
-   ```bash
-   cp apps/agent/.env.example apps/agent/.env
-   # set OPENROUTER_API_KEY (and FETCH_FILE_ALLOWED_ORIGINS=http://127.0.0.1:3000 for attachments)
-   npm --prefix apps/agent ci
-   npm --prefix apps/agent run dev
-   ```
+- The browser never sends file bytes to LangGraph. The agent receives a
+  textual reference with an absolute `fetchUrl` and downloads the file
+  itself through the chat app.
+- `/api/files/<uuid>` serves a file only to its owner or to a request
+  carrying the shared `AGENT_FILE_SERVICE_TOKEN`. Everything else gets
+  `404`, so the endpoint does not confirm that a file exists.
+- The agent only downloads from origins listed in
+  `FETCH_FILE_ALLOWED_ORIGINS` and only from `/api/files/<uuid>` paths.
+- Attachment contents are treated as untrusted data by the agent prompt
+  and by every tool.
 
-2. Web UI (port 3000):
+## Requirements
 
-   ```bash
-   cp apps/web/.env.example apps/web/.env.local
-   pnpm --dir apps/web install --frozen-lockfile
-   pnpm --dir apps/web dev
-   ```
+- Node.js 24+ (`.nvmrc` in `apps/web`)
+- pnpm (web) and npm (agent) — both lockfiles are committed on purpose
+- An OpenRouter API key
+- Optional: a Vercel Blob store for durable storage
 
-3. Open `http://127.0.0.1:3000`. If prompted for connection settings
-   (Settings dialog), use Deployment URL `http://127.0.0.1:2024` and
-   Assistant ID `agent`, then send a plain text message — no files needed
-   for the first smoke test.
+## Quickstart (local)
 
-Root shortcuts: `npm run dev:agent`, `npm run dev:web`, `npm run verify`
-(web verify + agent typecheck & tests).
+### 1. Agent configuration
 
-See `docs/upstream-sync.md` for how this monorepo relates to the public
-showcase repositories and to the upstream `langchain-ai/deep-agents-ui`.
+```bash
+cp apps/agent/.env.example apps/agent/.env
+```
+
+Fill in `apps/agent/.env`:
+
+| Variable | Required | Purpose |
+| --- | --- | --- |
+| `OPENROUTER_API_KEY` | yes | Chat, vision and transcription models |
+| `FETCH_FILE_ALLOWED_ORIGINS` | for attachments | Chat app origins, e.g. `http://127.0.0.1:3000` |
+| `AGENT_FILE_SERVICE_TOKEN` | for attachments | Must equal the value in `apps/web/.env.local` |
+| `VISION_MODEL` | for images | Vision model id (no code default) |
+| `AUDIO_TRANSCRIPTION_MODEL` | for audio | Transcription model id (no code default) |
+| `AGENT_MODEL` | no | Chat model; defaults to `deepseek/deepseek-v4.1-flash-1017` |
+
+### 2. Web configuration
+
+```bash
+cp apps/web/.env.example apps/web/.env.local
+```
+
+Generate the three server-side secrets (never commit them):
+
+```bash
+# Shared demo password, as a bcrypt hash. In .env files escape $ as \$;
+# in a Vercel project setting either form works.
+node -e "require('bcryptjs').hash(process.argv[1], 10).then(h => console.log(h.replace(/\$/g, '\\$')))" 'your-demo-password'
+
+# Session signing key (HS256, 32+ characters).
+node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
+```
+
+Then set in `apps/web/.env.local`:
+
+| Variable | Purpose |
+| --- | --- |
+| `ALLOWED_EMAILS` | Comma-separated allowlist of testers |
+| `DEMO_PASSWORD_HASH` | bcrypt hash of the shared password |
+| `AUTH_SECRET` | HS256 key for the session cookie |
+| `AGENT_FILE_SERVICE_TOKEN` | Same value as in `apps/agent/.env` |
+| `STORAGE_DRIVER` | `local` (default) or `vercel-blob` |
+| `BLOB_READ_WRITE_TOKEN` | Required for `vercel-blob`, server-side only |
+| `NEXT_PUBLIC_APP_ORIGIN` | Absolute origin used in `fetchUrl` |
+
+Auth is fail-closed: if `ALLOWED_EMAILS`, `DEMO_PASSWORD_HASH` or
+`AUTH_SECRET` is missing, nobody can sign in and `/api/auth/login`
+returns `CONFIG_ERROR`. There is no development bypass.
+
+### 3. Install dependencies
+
+```bash
+npm --prefix apps/agent ci
+pnpm --dir apps/web install --frozen-lockfile
+```
+
+### 4. Run both processes
+
+```bash
+npm run dev:agent   # LangGraph dev on port 2024
+npm run dev:web     # Next.js on port 3000
+```
+
+### 5. Sign in and smoke-test
+
+1. Open `http://127.0.0.1:3000` (or `http://localhost:3000`) — you are
+   redirected to `/login`.
+2. Sign in with an email from `ALLOWED_EMAILS` and the shared password.
+3. If the Settings dialog appears, use Deployment URL
+   `http://127.0.0.1:2024` and Assistant ID `agent`.
+4. Send a plain text message (no files) — the agent should answer.
+5. Attach a file and ask about it. If the agent says it cannot read the
+   file, check `FETCH_FILE_ALLOWED_ORIGINS`, `AGENT_FILE_SERVICE_TOKEN`
+   and that the agent process can reach `NEXT_PUBLIC_APP_ORIGIN`.
+
+The chat UI calls the agent from the browser, so the agent's CORS
+allowlist must contain the exact origin you opened: `http://localhost:3000`
+and `http://127.0.0.1:3000` are both listed in `apps/agent/langgraph.json`.
+If you add another port or host, add it there and restart the agent, or
+the UI shows "Could not load assistant metadata ... Failed to fetch".
+
+Root shortcuts: `npm run dev:web`, `npm run dev:agent`, `npm run verify`
+(web format/lint/typecheck/tests/build + agent typecheck and tests).
+
+## Supported attachments
+
+| Kind | MIME types | Default limit | Tool |
+| --- | --- | --- | --- |
+| Image | `image/jpeg`, `image/png`, `image/webp`, `image/gif`, `image/avif` | 10 MB | `fetch_image` (vision description) |
+| Audio | `audio/webm`, `audio/ogg`, `audio/mp4`, `audio/mpeg`, `audio/wav` | 10 MB | `fetch_audio` (transcript) |
+| PDF | `application/pdf` | 25 MB | `fetch_pdf` (text, page range for large files) |
+| Document | `.docx` | 25 MB | `fetch_docx` (text, tables flattened) |
+| Text | `.txt`, `.md`, `.csv`, `.json` | 1 MB | `fetch_text` (strict UTF-8) |
+
+- Up to 4 attachments per message, shared across kinds.
+- The server validates magic bytes, not just the browser MIME type: a
+  renamed binary of an unsupported format is rejected with `415`, while
+  a renamed supported format is accepted under its real type.
+- Long text is capped at 20,000 characters and DOCX at 50,000
+  characters; the agent is instructed to say when content was truncated.
+- PDFs larger than 5 MB return `page_selection_required`; the agent asks
+  for a page range before downloading.
+- Limits are configurable with `MAX_*_UPLOAD_BYTES` (web) and
+  `*_MAX_BYTES` / `*_MAX_CHARS` (agent).
+
+Walkthrough of all six demo scenarios: [docs/demo-scenarios.md](docs/demo-scenarios.md).
+
+## Cost of the demo profile
+
+| Component | Free tier | Caveat |
+| --- | --- | --- |
+| Vercel Hobby (web) | Included | Serverless request body limit caps uploads; direct-to-Blob upload is roadmap |
+| Vercel Blob | Included quota | Storage stops when the quota is exhausted; no cleanup job yet |
+| LangSmith Agent Server | Free developer tier | Run quotas can change; verify current limits before a public demo |
+| OpenRouter | Pay per token | Not free; keep a low budget key and a short-lived demo window |
+
+Total infrastructure cost can stay at 0 ₽/month within the free tiers
+above, but model tokens are always billed by OpenRouter, and free-tier
+quotas must be re-checked at deploy time (stage 7 of the plan records
+the numbers actually seen).
+
+## Known limitations of the demo profile
+
+- Login throttling is in-memory and per instance: it slows brute force
+  but is not a distributed guarantee on serverless.
+- No retention policy or orphan cleanup: abandoned drafts leave files.
+- No virus scanning; uploaded content is untrusted.
+- The browser talks to the LangGraph deployment directly; login gates
+  the UI and file access, not the agent endpoint (server-side proxy is
+  planned for the live deploy).
+- DOCX tables are flattened to cell text in reading order.
+- Attachment tools read files through the chat app only; there is no
+  shared filesystem between web and agent.
+
+Full list: [docs/roadmap.md](docs/roadmap.md).
+
+## Deployment
+
+Live deployment (LangSmith Agent Server for the agent, Vercel for the
+web app) is stage 7 of the plan and is not automated by this repository.
+The deploy checklist, required environment variables per platform and
+the live smoke test live in
+[plans/ai-file-agent-starter-plan.md](plans/ai-file-agent-starter-plan.md) §4, stage 7.
+Do not invent quota numbers: record what the dashboards show.
+
+## Repository topology
+
+- Development happens **only here**. Public showcases receive code only
+  through `git subtree split` exports.
+- Upstream `langchain-ai/deep-agents-ui` is never merged: there is no
+  merge ancestry by design. Updates are ported by hand on a branch.
+- Dependabot is configured at this root only.
+
+Details and the manual upstream sync procedure:
+[docs/upstream-sync.md](docs/upstream-sync.md).
+
+## Documentation
+
+- [Demo scenarios](docs/demo-scenarios.md)
+- [Roadmap and extensions](docs/roadmap.md)
+- [Upstream sync and topology](docs/upstream-sync.md)
+- [Web app docs](apps/web/docs/getting-started.md) — configuration, file handling, backend contract
+- [Agent README](apps/agent/README.md) — tools, ports and composition roots
 
 ## AI-assisted development (OpenCode)
 
@@ -59,3 +232,8 @@ and only answers while `npm run dev:web` is running on port 3000.
 Check with `/skills` and `/mcps` inside OpenCode. Skill sources and
 the update procedure are documented in `docs/upstream-sync.md`;
 web design tokens are recorded in `apps/web/DESIGN.md`.
+
+## License
+
+MIT. `apps/web` is based on
+[langchain-ai/deep-agents-ui](https://github.com/langchain-ai/deep-agents-ui) (MIT).

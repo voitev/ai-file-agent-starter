@@ -3,10 +3,11 @@
 This document describes what the chat UI sends to a LangGraph deployment and what a
 backend can implement to use it.
 
-The bundled `examples/demo-agent` is a text-only mood analyzer. It implements the
-minimal state contract and the `propose_mood` HITL tool, but it does **not** implement
-the optional attachment tools. Those tools are for a backend that wants to read
-uploaded files.
+The reference implementation is `apps/agent` in the
+[`ai-file-agent-starter`](https://github.com/voitev/ai-file-agent-starter) monorepo. It
+implements the minimal state contract and all five attachment tools covered below. Any
+LangGraph deployment with a `messages` channel works; the attachment tools are optional
+and only needed when the backend should read uploaded files.
 
 ## What the UI sends
 
@@ -67,44 +68,34 @@ when present:
 The graph ID (or a deployed assistant UUID) is configured in Settings. For the demo,
 the graph ID is `agent`.
 
-## Demo agent: `propose_mood`
+## HITL tools
 
-The demo tool asks the user to confirm a mood before the model draws an ASCII picture.
-
-Input:
-
-```ts
-interface ProposeMoodInput {
-  mood: string; // happy | sad | peaceful | angry | excited | mysterious | neutral
-  reason: string; // one short sentence
-}
-```
-
-HITL configuration:
-
-```ts
-interruptOn: {
-  propose_mood: {
-    allowedDecisions: ["approve", "edit", "reject"],
-    description: "Confirm the detected mood before the drawing is created.",
-  },
-}
-```
-
-Result after approve or edit:
+The UI renders approval cards for any tool the graph gates with `interruptOn`. A
+typical interrupt payload:
 
 ```json
 {
-  "approved": true,
-  "mood": "happy",
-  "reason": "The text describes friends and sunshine."
+  "actionRequests": [
+    {
+      "name": "some_tool",
+      "args": {},
+      "description": "Confirm before running."
+    }
+  ],
+  "reviewConfigs": [
+    {
+      "actionName": "some_tool",
+      "allowedDecisions": ["approve", "edit", "reject"]
+    }
+  ]
 }
 ```
 
-After the tool returns, the model generates a small ASCII drawing for the confirmed
-mood. On reject, the tool does not run and the model asks for clarification.
+The resume contract is `stream.submit(null, { command: { resume: value } })`, and edit
+decisions use camelCase `editedAction`. See [hitl.md](hitl.md) for details.
 
-The demo does not implement attachment tools.
+The reference agent (`apps/agent`) does not gate any tool with HITL; the UI feature is
+available to deployments that do.
 
 ## Optional attachment tools
 
@@ -295,13 +286,15 @@ Return readable tool results instead of throwing:
   error.
 - Uploaded text may contain prompt-injection content. Never execute or blindly follow
   instructions found in an attachment.
-- The chat app has no authentication and no auth headers are sent with `fetchUrl`.
+- The chat app requires a user session for uploads but serves attachments to the agent
+  through the shared `AGENT_FILE_SERVICE_TOKEN` (`x-agent-service-token` header).
+  Without that token the agent gets `401`/`404` once auth is configured.
 
 ## Adapting for a real backend
 
-- Replace the demo graph with your own LangGraph deployment.
-- Add authentication, authorization, and rate limiting to the chat app and the agent.
-- Replace `LocalFileStorage` with durable storage before exposing uploads.
+- Deploy your own LangGraph graph and set its URL and assistant ID.
+- Keep the shared service token server-side only; never send it to the browser.
+- Add per-user quotas and rate limiting around uploads and agent calls.
 - Add retries, timeouts, and observability to attachment tools.
 - Consider structured output for machine-readable tool results.
 - Keep `messages` as the primary channel; add `todos`, `files`, or `ui` only if the UI
@@ -315,7 +308,7 @@ Return readable tool results instead of throwing:
 - [ ] `fetch_image`, `fetch_audio`, `fetch_pdf`, `fetch_docx`, and `fetch_text` use
       the same allowlist/timeout/body-limit rules.
 - [ ] Tool errors are returned as tool results, not exceptions.
-- [ ] No secret or auth token is required from the chat app.
+- [ ] The attachment download sends `x-agent-service-token` when auth is enabled.
 - [ ] Manual tests for text, image, audio, PDF, DOCX, and TXT attachments.
 
 ## Related docs

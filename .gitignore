@@ -1,0 +1,5 @@
+# Generated demo fixtures (scripts/make-demo-fixtures.mjs)
+/demo-fixtures/
+
+# Local tooling artefacts
+node_modules/

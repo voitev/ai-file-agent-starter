@@ -11,17 +11,17 @@ When the graph pauses for approval, the interrupt value contains:
 {
   "actionRequests": [
     {
-      "name": "propose_mood",
+      "name": "save_note",
       "args": {
-        "mood": "happy",
-        "reason": "The text describes friends and sunshine."
+        "title": "Weekly summary",
+        "body": "Two depots opened."
       },
-      "description": "Confirm the detected mood before the drawing is created."
+      "description": "Confirm before the note is written."
     }
   ],
   "reviewConfigs": [
     {
-      "actionName": "propose_mood",
+      "actionName": "save_note",
       "allowedDecisions": ["approve", "edit", "reject"]
     }
   ]
@@ -58,7 +58,7 @@ The tool runs with the original arguments.
 
 ```ts
 {
-  decisions: [{ type: "reject", message: "No, it feels sad." }];
+  decisions: [{ type: "reject", message: "No, the title is wrong." }];
 }
 ```
 
@@ -73,10 +73,10 @@ continues the conversation.
     {
       type: "edit",
       editedAction: {
-        name: "propose_mood",
+        name: "save_note",
         args: {
-          mood: "peaceful",
-          reason: "The text is calm and reflective.",
+          title: "Weekly summary (edited)",
+          body: "Two depots opened in the south.",
         },
       },
     },
@@ -104,17 +104,18 @@ installed version.
 - The current UI does not expose the `respond` decision, even if the backend allows it.
 - Approval cards are shown only for the last message in a thread.
 
-## Demo scenario
+## Example scenario
 
-The bundled demo agent gates `propose_mood`:
+The UI is generic: it renders an approval card for whatever tool a graph gates with
+`interruptOn` and sends the user's decision back through `resumeInterrupt`.
 
-1. The model calls `propose_mood({ mood, reason })`.
-2. The graph interrupts and the UI shows the approval card.
-3. **Approve** runs the tool and the model draws the ASCII art for the proposed mood.
-4. **Edit** runs the tool with the edited mood; the drawing follows the edited value.
-5. **Reject** skips the tool and the model asks for clarification instead of drawing.
+The reference agent in the starter monorepo (`apps/agent`) does not gate any tool, so a
+fresh checkout shows the chat without approval cards. To try the flow, gate a tool in
+your own graph with `interruptOn` and return `actionRequests` / `reviewConfigs` as shown
+above; the approval card appears automatically.
 
-See `examples/demo-agent/README.md` for the manual checklist.
+See [backend-contract.md](backend-contract.md) for the payload shape and the starter
+repository's demo scenarios for end-to-end checks.
 
 ## Related docs
 

@@ -1,44 +1,44 @@
 # Roadmap and Known Limitations
 
-This document lists what v0.1.0 does not do yet. It is intentionally conservative: the
-repository documents only capabilities that were verified.
+This document lists what the app does not do yet. It is intentionally conservative:
+the repository documents only capabilities that were verified.
 
 ## Known limitations
 
-- **No automated tests in v0.1.0.** The frontend and the demo backend have no unit,
-  integration, or E2E test suite. `pnpm verify` runs formatting, lint, typecheck, and
-  build only.
-- **The demo agent is text-only.** It does not read uploaded attachments. The upload
-  and storage pipeline is a frontend feature; optional attachment tools are described
-  in [backend-contract.md](backend-contract.md).
-- **Attachment storage is local-development only.** There is no authentication, rate
-  limiting, retention policy, or virus scanning. Do not expose `/api/uploads` or
-  `/api/files/:id` as-is in a public deployment.
+- **Login throttling is in-memory and per instance.** Five failed attempts per email
+  per 15 minutes, counted separately by each serverless instance.
+- **One shared demo password.** Membership is controlled by `ALLOWED_EMAILS`; there are
+  no per-user passwords, roles, or quotas.
+- **No retention policy or orphan cleanup.** Abandoned drafts and removed attachments
+  leave files behind.
+- **No virus scanning.** Uploaded files are validated by magic bytes, not scanned.
 - **Durable storage is opt-in.** The default driver keeps files on the local
   filesystem under `.data/uploads`; a private Vercel Blob adapter is available via
   `STORAGE_DRIVER=vercel-blob`. There is no S3, R2, Supabase Storage, or database
-  adapter, and no retention or cleanup.
-- **No orphan cleanup.** Files are not deleted automatically when a draft is abandoned
-  or an attachment is removed before sending.
+  adapter.
+- **Upload size follows the hosting request limit.** On Vercel that is lower than the
+  local defaults; direct-to-Blob uploads are not implemented.
 - **The LangSmith API key is stored in the browser** when entered in Settings. Use a
   short-lived development key.
+- **The browser talks to the LangGraph deployment directly.** Login gates the UI and
+  file access, not the agent endpoint; a server-side proxy is future work.
 - **Duplicate same-name tool calls in one interrupt are ambiguous.** The UI matches
   action requests to tool calls by tool name, not `tool_call_id`.
 - **Debug step mode is not implemented in the UI.**
-- **No multi-user or production infrastructure.** There is no authentication,
-  tenancy, billing, or hosted deployment.
-- **The demo model requires an OpenRouter API key.**
-- **No screenshots or sanitized assets in v0.1.0.** The README is text-only.
+- **Tests cover `src/lib/uploads` and `src/lib/auth` only.** Route handlers and
+  `proxy.ts` are covered by runtime smoke checks, not unit tests.
 
 ## Future work
 
-- Reusable chat packages for other agents.
-- Retention and cleanup for stored attachments (and additional storage adapters).
-- Automated tests and a CI test job.
-- Authentication, authorization, and rate limiting for uploads and deployments.
+- Additional storage adapters (S3, R2, Supabase Storage) and a retention job.
+- Per-user passwords, roles, and quotas.
+- Server-side proxy for the LangGraph deployment.
+- Direct-to-Blob uploads for large files.
+- Playwright E2E tests for the demo scenarios.
 - Debug step mode in the UI.
-- Optional attachment tools in the demo agent (image, audio, PDF, TXT).
-- Sanitized screenshots and a short demo video.
+
+The monorepo-wide roadmap (agent hosting, extra file types, sub-agents) lives in the
+starter repository: `docs/roadmap.md`.
 
 ## Related docs
 

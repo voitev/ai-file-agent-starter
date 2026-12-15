@@ -4,38 +4,42 @@ Thanks for taking a look at this starter template.
 
 ## Setup
 
-Requirements: Node.js 20 and pnpm.
+Requirements: Node.js 24 and pnpm.
 
 ```bash
 pnpm install
 cp .env.example .env.local
-cp examples/demo-agent/.env.example examples/demo-agent/.env
-# Set OPENROUTER_API_KEY in examples/demo-agent/.env.
+# Set ALLOWED_EMAILS, DEMO_PASSWORD_HASH and AUTH_SECRET (see docs/configuration.md).
 ```
+
+The app talks to a separate LangGraph deployment. The reference agent lives in
+`apps/agent` of the starter monorepo; start it from the monorepo root with
+`npm run dev:agent`.
 
 ## Commands
 
 ```bash
 pnpm dev              # Next.js dev server
-pnpm demo:dev         # demo LangGraph backend (langgraphjs dev)
 pnpm lint
 pnpm lint:fix
 pnpm format
 pnpm format:check
-pnpm typecheck        # frontend + demo backend
-pnpm demo:typecheck
-pnpm verify           # format:check, lint, typecheck, build
+pnpm typecheck
+pnpm test             # vitest: uploads and auth
+pnpm verify           # format:check, lint, typecheck, test, build
 ```
 
-There is no test suite in v0.1.0. The demo is verified with the manual checklist in
-`examples/demo-agent/README.md`.
+Automated tests cover `src/lib/uploads` and `src/lib/auth`. Route handlers and
+`proxy.ts` are covered by runtime smoke checks. End-to-end demo checks are the six
+scenarios in the starter repository's `docs/demo-scenarios.md`.
 
 ## Project structure
 
 - `src/app` — pages, components, hooks, providers.
 - `src/components/ui` — shadcn-generated primitives.
-- `src/lib/uploads` — attachment types, upload client, local storage.
-- `examples/demo-agent` — text-only DeepAgents demo backend.
+- `src/lib/uploads` — attachment types, upload client, storage adapters.
+- `src/lib/auth` — allowlist, session, rate limiting, service token.
+- `src/proxy.ts` — route gate (Next 16 renamed middleware to proxy).
 - `docs/` — public documentation.
 
 Keep code, API names, filenames, and documentation in English.
@@ -52,7 +56,7 @@ Keep code, API names, filenames, and documentation in English.
 
 ## Do not commit
 
-- `.env`, `.env.local`, and `examples/demo-agent/.env`;
+- `.env`, `.env.local`, and any local agent `.env`;
 - `.data/` and uploaded files;
 - `.next/`, `node_modules/`, and `.langgraph_api/`;
 - internal `plans/` and `.opencode/` files.
@@ -68,7 +72,7 @@ Keep code, API names, filenames, and documentation in English.
     decisions: [
       {
         type: "edit",
-        editedAction: { name: "propose_mood", args: { mood: "peaceful" } },
+        editedAction: { name: "save_note", args: { title: "Edited title" } },
       },
     ],
   }

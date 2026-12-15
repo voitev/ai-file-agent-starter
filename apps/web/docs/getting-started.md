@@ -1,13 +1,15 @@
 # Getting Started
 
-This guide starts the frontend and the bundled demo backend from a clean checkout.
+This guide starts the chat UI against the reference agent from the starter monorepo.
+The frontend works with any LangGraph deployment; the commands below assume
+`apps/agent` is available next to this app.
 
 ## Prerequisites
 
 - Node.js 24 (see `.nvmrc`)
 - pnpm
-- An OpenRouter API key
-- Optional: a LangSmith API key for deployed LangGraph applications
+- An OpenRouter API key for the reference agent
+- Optional: a Vercel Blob store for durable attachment storage
 
 ## 1. Install dependencies
 
@@ -15,30 +17,31 @@ This guide starts the frontend and the bundled demo backend from a clean checkou
 pnpm install
 ```
 
-This installs both the frontend and the `examples/demo-agent` workspace package.
-
-## 2. Configure the demo backend
-
-```bash
-cp examples/demo-agent/.env.example examples/demo-agent/.env
-```
-
-Edit `examples/demo-agent/.env`:
-
-```env
-OPENROUTER_API_KEY=your-key-here
-AGENT_MODEL=deepseek/deepseek-v4.1-flash-1017
-```
-
-`AGENT_MODEL` is optional. The default is `deepseek/deepseek-v4.1-flash-1017`.
-
-## 3. Configure the frontend (optional)
+## 2. Configure the frontend
 
 ```bash
 cp .env.example .env.local
 ```
 
-The defaults in `.env.example` already point at the local demo backend:
+At minimum, set the sign-in secrets (the app fails closed without them):
+
+```env
+ALLOWED_EMAILS=you@example.com
+DEMO_PASSWORD_HASH=\$2b\$10\$...
+AUTH_SECRET=<32+ random characters>
+```
+
+Generate them without storing plaintext:
+
+```bash
+node -e "require('bcryptjs').hash(process.argv[1], 10).then(h => console.log(h.replace(/\$/g, '\\$')))" 'your-demo-password'
+node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
+```
+
+In `.env` files `$` must be escaped as `\$`, because Next expands `$variables`.
+The session cookie is signed with `AUTH_SECRET` and lasts 7 days.
+
+The defaults in `.env.example` already point at the local agent:
 
 ```env
 NEXT_PUBLIC_LANGGRAPH_API_URL=http://127.0.0.1:2024
@@ -48,84 +51,102 @@ NEXT_PUBLIC_LANGGRAPH_ASSISTANT_ID=agent
 The Settings dialog overrides these values and stores them in browser `localStorage`
 under `deep-agent-config`.
 
-## 4. Run both processes
+## 3. Start the reference agent
+
+From the monorepo root:
 
 ```bash
-# terminal 1
-pnpm demo:dev
+cp apps/agent/.env.example apps/agent/.env
+# set OPENROUTER_API_KEY, FETCH_FILE_ALLOWED_ORIGINS=http://127.0.0.1:3000,
+# VISION_MODEL, AUDIO_TRANSCRIPTION_MODEL and the shared AGENT_FILE_SERVICE_TOKEN
+npm --prefix apps/agent ci
+npm run dev:agent
+```
 
-# terminal 2
+The agent listens on `http://127.0.0.1:2024` and exposes the graph `agent`.
+
+If you use a different backend, point `NEXT_PUBLIC_LANGGRAPH_API_URL` (or the Settings
+dialog) at it instead.
+
+## 4. Run the frontend
+
+```bash
 pnpm dev
 ```
 
-`pnpm demo:dev` runs `langgraphjs dev --no-browser`. When it is ready, it prints the
-API URL, usually `http://localhost:2024` or `http://127.0.0.1:2024`.
-
-Open <http://localhost:3000>, click **Settings**, and use:
+Open <http://127.0.0.1:3000>, sign in with an allowlisted email and the shared demo
+password, and confirm the Settings dialog uses:
 
 - Deployment URL: `http://127.0.0.1:2024`
 - Assistant ID: `agent`
 
 ## 5. Try the demo
 
-Send a short paragraph, for example:
+Send a text message first:
 
-> Today was a wonderful day. I met my friends, walked in the park, and enjoyed the
-> sunshine.
+> Summarize the difference between a PDF and a DOCX attachment.
 
-The agent will propose a mood and wait for approval:
+Then attach a file and ask about it. The agent reads attachments through
+`GET /api/files/<uuid>`, using the shared `AGENT_FILE_SERVICE_TOKEN` instead of a user
+session. If it says it cannot read the file, check:
 
-1. **Approve** creates the ASCII drawing for the proposed mood.
-2. **Edit** changes the mood and reason; the drawing follows the edited mood.
-3. **Reject** skips the drawing and lets the agent ask for clarification.
+- `FETCH_FILE_ALLOWED_ORIGINS` on the agent lists `http://127.0.0.1:3000`;
+- `AGENT_FILE_SERVICE_TOKEN` is identical in `apps/web/.env.local` and
+  `apps/agent/.env`;
+- the agent process can reach `NEXT_PUBLIC_APP_ORIGIN`.
 
-The demo is text-only. Attaching a file does not make the agent read it; the agent asks
-you to paste the text instead.
+All six demo scenarios with expected answers are in the starter monorepo:
+`docs/demo-scenarios.md`.
 
 ## Checks
 
 ```bash
-pnpm typecheck       # frontend + demo backend
-pnpm demo:typecheck
-pnpm verify          # format, lint, typecheck, build
+pnpm format:check
+pnpm lint
+pnpm typecheck
+pnpm test
+pnpm verify          # format, lint, typecheck, test, build
 ```
-
-There is no automated test suite in v0.1.0.
 
 ## Troubleshooting
 
+### Redirected to `/login` in a loop
+
+The session cookie is not being stored. `Secure` is set only in production, so plain
+`http://127.0.0.1:3000` works locally; a wrong `AUTH_SECRET` invalidates the cookie on
+every request. Re-check `.env.local` and restart the dev server.
+
+### Login returns `CONFIG_ERROR`
+
+`ALLOWED_EMAILS`, `DEMO_PASSWORD_HASH` or `AUTH_SECRET` is missing or the hash lost its
+`\$` escapes. The app fails closed by design.
+
 ### Connection refused
 
-- Make sure `pnpm demo:dev` is running and printed the API URL.
+- Make sure the agent is running and printed its API URL.
 - Check the deployment URL in Settings.
 - The frontend and backend must both be reachable from the browser.
 
 ### Wrong assistant ID
 
-The demo graph ID is `agent` (from `examples/demo-agent/langgraph.json`). Use exactly
-`agent` in Settings unless you deployed a graph with a different ID.
+The reference agent's graph ID is `agent` (from `apps/agent/langgraph.json`). Use
+exactly `agent` unless you deployed a graph with a different ID.
 
 ### CORS errors
 
-The demo `langgraph.json` allows `http://localhost:3000` and
-`http://127.0.0.1:3000`. If you use a different origin, add it to
-`examples/demo-agent/langgraph.json` and restart the backend.
+The reference agent allows the origins listed in its `langgraph.json` /
+`FETCH_FILE_ALLOWED_ORIGINS`. If you use a different origin, add it there and restart
+the agent.
 
 ### `localhost` vs `127.0.0.1`
 
-Both are allowed for the demo backend. If one fails, try the other. If the agent runs
-in Docker or WSL, use an address the agent process can reach.
+Both work locally. If the agent runs in Docker or WSL, use an address the agent process
+can reach and set `NEXT_PUBLIC_APP_ORIGIN` accordingly.
 
-### Missing OpenRouter key
+### Agent cannot read an attachment
 
-If the graph fails to start, check that `examples/demo-agent/.env` exists and contains
-`OPENROUTER_API_KEY`. The key is required by `ChatOpenRouter` at graph creation time.
-
-### `langgraph` vs `langgraphjs`
-
-The `@langchain/langgraph-cli` package exposes the `langgraphjs` binary. Use
-`pnpm demo:dev`; it calls the correct command. Running `langgraph dev` directly may
-fail with "command not found".
+`401` from `/api/files/<id>` means the service token does not match between the two
+apps. `404` means the file belongs to another user and no valid token was sent.
 
 ### Node version
 
@@ -137,4 +158,4 @@ Use Node.js 24. Other versions may work, but Node 24 is what CI and `.nvmrc` use
 - [Configuration](configuration.md)
 - [HITL and tool approvals](hitl.md)
 - [File handling](file-handling.md)
-- [Demo agent README](../examples/demo-agent/README.md)
+- [Backend contract](backend-contract.md)

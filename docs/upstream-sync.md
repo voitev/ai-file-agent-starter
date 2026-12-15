@@ -11,7 +11,7 @@ reference.
 | `github.com/voitev/deep-agents-ui` (local clone `C:\work\!git_deep-agents-ui-public`) | Seed for `apps/web` (subtree import at skeleton creation, `main` @ `a992dc5`) and release-export destination. No hand commits after the starter exists — exports only |
 | `github.com/voitev/deep-agent-server` (local clone in `voit_apps/deep-agent-server`) | Seed for `apps/agent` (subtree import at skeleton creation, `master`) and release-export destination |
 | `langchain-ai/deep-agents-ui` (upstream) | External reference only. There is deliberately **no merge ancestry** between upstream history and `apps/web`; upstream is never merged |
-| retired local dev copy (`voit_apps/deep-agents-ui`) | Out of the topology. Not a source, not an upstream entry point; archived/removed after the starter skeleton was verified |
+| retired local dev copy (`voit_apps/deep-agents-ui`) | Out of the topology. Not a source and not an upstream entry point; by owner decision the directory is frozen and not touched at all. Archiving or removing it is a separate future decision |
 
 ## Divergences of `apps/web` from its seed
 
@@ -95,9 +95,28 @@ Recorded at skeleton creation (stage 1):
   `AGENT_FILE_SERVICE_TOKEN` is set. New dependencies in `apps/web`:
   `bcryptjs` 3.0.3 and `jose` 6.3.1 (pinned exact).
 
-Later divergences (demo packaging and deploy docs at stages 6–7) are demo
-features developed here and exported at release time; they are documented in
-the stage docs as they land.
+- Demo packaging (stage 6, 2026-12-15): the root `README.md` now documents the
+  authenticated flow (login, uploads, storage drivers, service token), the supported
+  attachment types and the cost profile; `docs/demo-scenarios.md` holds the six
+  acceptance scenarios, `docs/roadmap.md` the extension matrix, and
+  `scripts/make-demo-fixtures.mjs` generates the (git-ignored) demo fixtures. The stale
+  `examples/demo-agent` references were removed from the `apps/web` docs (`README`,
+  `docs/getting-started`, `docs/architecture`, `docs/backend-contract`, `docs/hitl`,
+  `docs/roadmap`, `CONTRIBUTING`, `SECURITY`), which now describe the web app and point
+  at `apps/agent` in this monorepo. `apps/web/CHANGELOG.md` is left as historical
+  record. Root `.gitignore` added for the generated fixtures.
+
+- Dev-origin fixes found while running the stage 6 acceptance (2026-12-15):
+  opening the documented `http://127.0.0.1:3000` left the UI stuck on
+  "Loading configuration..." because Next 16 blocks dev resources for that
+  host unless `allowedDevOrigins: ["127.0.0.1"]` is set in
+  `apps/web/next.config.ts`, and the browser could not reach the agent
+  because `apps/agent/langgraph.json` allowed only `http://localhost:3000`.
+  Both are development-scoped changes; the CORS list now also contains
+  `http://127.0.0.1:3000`.
+
+Later divergences (deploy docs at stage 7) are demo features developed here and
+exported at release time; they are documented in the stage docs as they land.
 
 ## Project tooling skills (stage 1.5)
 

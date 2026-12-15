@@ -15,20 +15,24 @@ dialog. The bundled demo backend has its own `.env`.
 
 Copy `.env.example` to `.env.local` if you want non-default values.
 
-| Variable                             | Default                 | Exposed to browser | Purpose                                       |
-| ------------------------------------ | ----------------------- | ------------------ | --------------------------------------------- |
-| `NEXT_PUBLIC_LANGGRAPH_API_URL`      | `http://127.0.0.1:2024` | yes                | LangGraph deployment URL                      |
-| `NEXT_PUBLIC_LANGGRAPH_ASSISTANT_ID` | `agent`                 | yes                | Graph name or deployed assistant UUID         |
-| `NEXT_PUBLIC_LANGSMITH_API_KEY`      | empty                   | yes                | Optional LangSmith API key                    |
-| `NEXT_PUBLIC_APP_ORIGIN`             | `http://127.0.0.1:3000` | yes                | Absolute origin used in attachment `fetchUrl` |
-| `STORAGE_DRIVER`                     | `local`                 | no                 | Attachment storage: `local` or `vercel-blob`  |
-| `BLOB_READ_WRITE_TOKEN`              | empty                   | no                 | Required for `vercel-blob`; server-side only  |
-| `UPLOAD_DIR`                         | `.data/uploads`         | no                 | Local attachment storage directory            |
-| `MAX_IMAGE_UPLOAD_BYTES`             | `10485760` (10 MB)      | no                 | Image upload limit                            |
-| `MAX_AUDIO_UPLOAD_BYTES`             | `10485760` (10 MB)      | no                 | Audio upload limit                            |
-| `MAX_PDF_UPLOAD_BYTES`               | `26214400` (25 MB)      | no                 | PDF upload limit                              |
-| `MAX_DOCUMENT_UPLOAD_BYTES`          | `26214400` (25 MB)      | no                 | Word (.docx) upload limit                     |
-| `MAX_TEXT_UPLOAD_BYTES`              | `1048576` (1 MB)        | no                 | Text-like upload limit                        |
+| Variable                             | Default                 | Exposed to browser | Purpose                                        |
+| ------------------------------------ | ----------------------- | ------------------ | ---------------------------------------------- |
+| `NEXT_PUBLIC_LANGGRAPH_API_URL`      | `http://127.0.0.1:2024` | yes                | LangGraph deployment URL                       |
+| `NEXT_PUBLIC_LANGGRAPH_ASSISTANT_ID` | `agent`                 | yes                | Graph name or deployed assistant UUID          |
+| `NEXT_PUBLIC_LANGSMITH_API_KEY`      | empty                   | yes                | Optional LangSmith API key                     |
+| `NEXT_PUBLIC_APP_ORIGIN`             | `http://127.0.0.1:3000` | yes                | Absolute origin used in attachment `fetchUrl`  |
+| `STORAGE_DRIVER`                     | `local`                 | no                 | Attachment storage: `local` or `vercel-blob`   |
+| `BLOB_READ_WRITE_TOKEN`              | empty                   | no                 | Required for `vercel-blob`; server-side only   |
+| `UPLOAD_DIR`                         | `.data/uploads`         | no                 | Local attachment storage directory             |
+| `MAX_IMAGE_UPLOAD_BYTES`             | `10485760` (10 MB)      | no                 | Image upload limit                             |
+| `MAX_AUDIO_UPLOAD_BYTES`             | `10485760` (10 MB)      | no                 | Audio upload limit                             |
+| `MAX_PDF_UPLOAD_BYTES`               | `26214400` (25 MB)      | no                 | PDF upload limit                               |
+| `MAX_DOCUMENT_UPLOAD_BYTES`          | `26214400` (25 MB)      | no                 | Word (.docx) upload limit                      |
+| `MAX_TEXT_UPLOAD_BYTES`              | `1048576` (1 MB)        | no                 | Text-like upload limit                         |
+| `ALLOWED_EMAILS`                     | empty (required)        | no                 | Comma-separated allowlist for sign-in          |
+| `DEMO_PASSWORD_HASH`                 | empty (required)        | no                 | bcrypt hash of the shared demo password        |
+| `AUTH_SECRET`                        | empty (required)        | no                 | HS256 key for the session JWT (32+ characters) |
+| `AGENT_FILE_SERVICE_TOKEN`           | empty                   | no                 | Shared secret the agent uses to read files     |
 
 Notes:
 
@@ -43,18 +47,47 @@ Notes:
   `local` driver and must not be inside `public/`.
 - The upload limits are enforced on the client and the server. The server also checks
   MIME types and magic bytes.
+- Auth is fail-closed: with `ALLOWED_EMAILS`, `DEMO_PASSWORD_HASH`, or `AUTH_SECRET`
+  missing, nobody can sign in and `/api/auth/login` returns `CONFIG_ERROR`. There is
+  no dev bypass flag.
+- `AGENT_FILE_SERVICE_TOKEN` must match `apps/agent/.env`. If it is unset on either
+  side, the agent cannot read attachments once auth is enforced.
+- Generate the secrets without storing plaintext in the repo:
 
-## Demo backend environment
+  ```bash
+  node -e "require('bcryptjs').hash(process.argv[1], 10).then(h => console.log(h.replace(/\$/g, '\$')))" 'your-demo-password'
+  node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
+  ```
 
-`examples/demo-agent/.env`:
+  `.env` files go through Next variable expansion: a raw `$2b$10$…` hash becomes
+  an empty string there, so `DEMO_PASSWORD_HASH` must be written as
+  `\$2b\$10\$…`. The app unescapes `\$` itself, so a Vercel project setting accepts
+  either form. `AUTH_SECRET` and `AGENT_FILE_SERVICE_TOKEN` are base64 and have no
+  `$`.
 
-| Variable             | Default                             | Purpose                      |
-| -------------------- | ----------------------------------- | ---------------------------- |
-| `OPENROUTER_API_KEY` | required                            | OpenRouter API key           |
-| `AGENT_MODEL`        | `deepseek/deepseek-v4.1-flash-1017` | Chat model used by the graph |
+## Auth model
 
-The demo does not use `VISION_MODEL`, `AUDIO_TRANSCRIPTION_MODEL`, or `FETCH_FILE_*`
-variables. Those belong to optional attachment tools in a real backend.
+- `ALLOWED_EMAILS` is the only gate for who may sign in; the password is shared.
+- The session is a signed JWT (`jose`, HS256) in the httpOnly `demo_session`
+  cookie, valid for 7 days, `SameSite=Lax`, `Secure` in production only.
+- `src/proxy.ts` (Next 16 renamed middleware to proxy) redirects unauthenticated
+  pages to `/login` and answers `401` for API routes. Route handlers still check
+  the session themselves, so the proxy is only an optimistic gate.
+- Uploads store the session email as `ownerEmail`; `/api/files/<id>` returns the
+  file only to that email or to a request carrying `AGENT_FILE_SERVICE_TOKEN`.
+  A mismatch is reported as `404` so the response does not confirm the file exists.
+- Login throttling is best-effort and in-memory (5 failures per email per 15
+  minutes). On serverless each instance keeps its own counter, so it slows brute
+  force without being a distributed guarantee.
+- The browser still talks to LangGraph directly; the login page gates the UI and
+  file access, not the agent deployment itself (hardening for that is stage 7).
+
+## Agent backend environment
+
+The agent lives in `apps/agent` (monorepo sibling). Its `.env` holds
+`OPENROUTER_API_KEY`, model ids, `FETCH_FILE_ALLOWED_ORIGINS`, attachment limits, and
+`AGENT_FILE_SERVICE_TOKEN`. See `apps/agent/.env.example` and
+`apps/agent/README.md` for the full list.
 
 ## Settings dialog
 
@@ -69,9 +102,9 @@ To reset the UI configuration, clear the `deep-agent-config` key in browser
 
 ## Switching the model
 
-Set `AGENT_MODEL` in `examples/demo-agent/.env` and restart `pnpm demo:dev`. The demo
-uses `@langchain/openrouter`; changing the provider requires editing
-`examples/demo-agent/src/model.ts`.
+Set `AGENT_MODEL` in `apps/agent/.env` and restart `npm run dev:agent` (or
+`npm run dev:agent` from the monorepo root). The agent uses `@langchain/openrouter`;
+changing the provider requires editing `apps/agent/src/models/models.ts`.
 
 ## Related docs
 

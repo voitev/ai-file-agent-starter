@@ -2,6 +2,9 @@ import { StorageError } from "@/lib/uploads/server/errors";
 import { errorResponse } from "@/lib/uploads/server/http";
 import { getFileStorage } from "@/lib/uploads/server";
 import { isValidFileId } from "@/lib/uploads/server/local-storage";
+import { getSession } from "@/lib/auth/request";
+import { hasValidServiceToken } from "@/lib/auth/service-token";
+import { normalizeEmail } from "@/lib/auth/email";
 import type { StoredFile } from "@/lib/uploads/types";
 
 export const runtime = "nodejs";
@@ -25,6 +28,9 @@ function buildHeaders(metadata: StoredFile, byteLength: number): Headers {
   headers.set("Cache-Control", "private, max-age=31536000, immutable");
   headers.set("ETag", `"${metadata.id}"`);
   headers.set("X-Content-Type-Options", "nosniff");
+  // Attachments are user content, and PDF can carry active content. `sandbox`
+  // neutralizes scripts/plugins while still allowing inline rendering.
+  headers.set("Content-Security-Policy", "sandbox");
   headers.set(
     "Content-Disposition",
     encodeContentDisposition(metadata.filename)
@@ -101,6 +107,20 @@ export async function GET(
   try {
     const file = await getFileStorage().read(id);
     if (!file) {
+      return errorResponse(404, "NOT_FOUND", "File not found.");
+    }
+
+    // Two ways in: the owning user session, or the agent's service token.
+    // A mismatch returns 404 (not 403) so the response does not confirm that
+    // the file exists. Files without an owner are agent-only.
+    const ownerEmail = file.metadata.ownerEmail;
+    const session = ownerEmail ? await getSession() : null;
+    const isOwner =
+      !!session &&
+      !!ownerEmail &&
+      normalizeEmail(session.email) === normalizeEmail(ownerEmail);
+
+    if (!isOwner && !hasValidServiceToken(request.headers)) {
       return errorResponse(404, "NOT_FOUND", "File not found.");
     }
 

@@ -19,6 +19,7 @@ import { ThreadList } from "@/app/components/ThreadList";
 import { ChatProvider } from "@/providers/ChatProvider";
 import { ChatInterface } from "@/app/components/ChatInterface";
 import { ThemeToggle } from "@/app/components/ThemeToggle";
+import { LogoutButton } from "@/app/components/LogoutButton";
 import { getErrorMessage } from "@/lib/errors";
 
 interface HomePageInnerProps {
@@ -144,6 +145,7 @@ function HomePageInner({
               {config.assistantId}
             </div>
             <ThemeToggle />
+            <LogoutButton />
             <Button
               variant="outline"
               size="sm"

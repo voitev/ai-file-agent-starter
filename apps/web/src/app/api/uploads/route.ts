@@ -1,9 +1,10 @@
 import { getMaxUploadBytes } from "@/lib/uploads/server/config";
 import { UploadValidationError } from "@/lib/uploads/server/errors";
-import { toErrorResponse } from "@/lib/uploads/server/http";
+import { errorResponse, toErrorResponse } from "@/lib/uploads/server/http";
 import { getFileStorage } from "@/lib/uploads/server";
 import { validateAttachmentFile } from "@/lib/uploads/server/validation";
 import { getAttachmentKindFromMime } from "@/lib/uploads/mime";
+import { getSession } from "@/lib/auth/request";
 import type {
   AttachmentKind,
   ChatAttachment,
@@ -33,11 +34,16 @@ function formatMegabytes(bytes: number): string {
 }
 
 /**
- * Local-development upload endpoint. It has no authentication or rate limiting;
- * do not expose it as-is in a public deployment.
+ * Authenticated upload endpoint. The session email is stored as the file owner
+ * so `/api/files/[id]` can enforce per-user access.
  */
 export async function POST(request: Request): Promise<Response> {
   try {
+    const session = await getSession();
+    if (!session) {
+      return errorResponse(401, "UNAUTHORIZED", "Authentication required.");
+    }
+
     const maxBytesByKind: Record<AttachmentKind, number> = {
       image: getMaxUploadBytes("image"),
       audio: getMaxUploadBytes("audio"),
@@ -91,7 +97,10 @@ export async function POST(request: Request): Promise<Response> {
     }
 
     const validated = await validateAttachmentFile(file, maxBytesByKind);
-    const stored = await getFileStorage().save(validated);
+    const stored = await getFileStorage().save({
+      ...validated,
+      ownerEmail: session.email,
+    });
 
     return Response.json({ attachment: toAttachment(stored) }, { status: 201 });
   } catch (error) {

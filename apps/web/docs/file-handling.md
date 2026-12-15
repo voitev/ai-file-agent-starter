@@ -198,8 +198,9 @@ interface FileStorage {
 }
 ```
 
-`StoredFile` may carry an optional `ownerEmail` (persisted in the metadata sidecar
-by both drivers; used for ownership checks after authentication is added).
+`StoredFile` carries an optional `ownerEmail` (persisted in the metadata sidecar by
+both drivers). It is written from the session at upload time and enforced by
+`/api/files/:id`.
 
 API routes and chat components depend on `FileStorage`, not on the filesystem. To
 add another provider (S3, R2, Supabase Storage, or a database), implement the
@@ -219,15 +220,40 @@ interface and return it from `getFileStorage()`.
   check and matches the AVIF brand explicitly.
 - Filenames are sanitized; paths are derived from the UUID only.
 - The upload directory must not be inside `public/`.
-- **No authentication or rate limiting.** Do not expose `/api/uploads` or
-  `/api/files/:id` as-is in a public deployment.
+
+### Authentication and ownership
+
+- Sign-in uses an allowlist (`ALLOWED_EMAILS`) plus one shared demo password whose
+  bcrypt hash lives in `DEMO_PASSWORD_HASH`. Responses are generic: the API never
+  reveals whether an email exists, and unknown emails still run one bcrypt
+  comparison so timing does not leak allowlist membership.
+- The session is a signed JWT in the httpOnly `demo_session` cookie (7 days,
+  `SameSite=Lax`, `Secure` in production). `AUTH_SECRET` signs it; without a usable
+  secret the app fails closed.
+- `POST /api/uploads` requires a session and stores its email as `ownerEmail`.
+- `GET /api/files/:id` serves a file only when the session email matches
+  `ownerEmail` **or** the request carries `x-agent-service-token` equal to
+  `AGENT_FILE_SERVICE_TOKEN`. Everything else returns `404`, not `403`, so the
+  endpoint does not confirm that an id exists. Files saved before stage 5 have no
+  `ownerEmail` and are readable by the agent token only.
+- `src/proxy.ts` redirects unauthenticated pages to `/login` and returns `401` for
+  API routes. It is an optimistic gate: the route handlers repeat the checks.
+- Login attempts are throttled in memory: 5 failures per email per 15 minutes. On
+  serverless this is best-effort per instance, not a distributed guarantee.
+- File responses send `Content-Security-Policy: sandbox` and
+  `X-Content-Type-Options: nosniff`, which neutralizes active content in inline
+  PDFs while still allowing rendering.
+
+### Known limits of the demo profile
+
 - **No retention policy.** Abandoned drafts can leave orphan files.
 - **No virus scanning.** Uploaded content is untrusted.
-- **PDFs and text are served inline.** PDF is an active format. For a public
-  deployment, use `Content-Disposition: attachment` or an appropriate CSP.
+- **The browser talks to LangGraph directly.** The login gates the UI and file
+  access, not the agent deployment; moving that behind a server proxy is stage 7.
 - **The agent must be able to reach the app.** Set `NEXT_PUBLIC_APP_ORIGIN` when the
   browser origin is not reachable from the agent process, for example inside Docker or
-  WSL.
+  WSL. `FETCH_FILE_ALLOWED_ORIGINS` on the agent must list that origin, and
+  `AGENT_FILE_SERVICE_TOKEN` must match on both sides.
 
 ## Audio recording
 
@@ -239,26 +265,53 @@ interface and return it from `getFileStorage()`.
 
 ## Manual verification
 
+All routes except `/login` and `/api/auth/*` require a session. Sign in first and
+reuse the cookie jar:
+
+```bash
+curl -c cookies.txt -H "Content-Type: application/json" \
+  -d '{"email":"dev@test.com","password":"<demo-password>"}' \
+  http://localhost:3000/api/auth/login
+```
+
 Upload a file:
 
 ```bash
-curl -F "file=@test.png" http://localhost:3000/api/uploads
+curl -b cookies.txt -F "file=@test.png" http://localhost:3000/api/uploads
 ```
 
 Read it back:
 
 ```bash
-curl -i http://localhost:3000/api/files/<uuid>
+curl -b cookies.txt -i http://localhost:3000/api/files/<uuid>
 ```
 
 Check range support:
 
 ```bash
-curl -i -H "Range: bytes=0-99" http://localhost:3000/api/files/<uuid>
+curl -b cookies.txt -i -H "Range: bytes=0-99" http://localhost:3000/api/files/<uuid>
 ```
 
 Expected: `206 Partial Content` with `Content-Range` for a valid range, and
 `416 Range Not Satisfiable` for an invalid range.
+
+Check the two access paths and the negative cases:
+
+```bash
+# No session: 401 from the proxy (for uploads and for file reads without a token).
+curl -i -F "file=@test.png" http://localhost:3000/api/uploads
+curl -i http://localhost:3000/api/files/<uuid>
+
+# Agent channel: the shared service token.
+curl -i -H "x-agent-service-token: $AGENT_FILE_SERVICE_TOKEN" \
+  http://localhost:3000/api/files/<uuid>
+
+# A second allowlisted user gets 404 for the first user's file.
+curl -c other.txt -H "Content-Type: application/json" \
+  -d '{"email":"test@test.com","password":"<demo-password>"}' \
+  http://localhost:3000/api/auth/login
+curl -b other.txt -i http://localhost:3000/api/files/<uuid>
+```
 
 ## Related docs
 

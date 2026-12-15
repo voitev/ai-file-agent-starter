@@ -84,10 +84,20 @@ Recorded at skeleton creation (stage 1):
   mirroring the local layout). `StoredFile` and the `save()` input gained an
   optional `ownerEmail` for stage 5; the local adapter persists it in its
   sidecar through the same shared metadata parser.
+- Allowlist auth and file ownership (stage 5, 2026-12-15): `apps/web` gained
+  `src/lib/auth/*` (allowlist, bcrypt demo password, `jose` HS256 session,
+  in-memory login throttle, constant-time service-token check),
+  `/login`, `/api/auth/login`, `/api/auth/logout`, and `src/proxy.ts` (Next 16
+  renamed middleware to proxy; it defaults to the Node.js runtime). Uploads
+  store the session email as `ownerEmail`; `/api/files/<id>` serves the owner
+  or a request with `x-agent-service-token`, and sends
+  `Content-Security-Policy: sandbox`. `apps/agent` sends that header when
+  `AGENT_FILE_SERVICE_TOKEN` is set. New dependencies in `apps/web`:
+  `bcryptjs` 3.0.3 and `jose` 6.3.1 (pinned exact).
 
-Later divergences (authorization)
-are demo features developed here and exported at release time; they are
-documented in the stage docs as they land.
+Later divergences (demo packaging and deploy docs at stages 6–7) are demo
+features developed here and exported at release time; they are documented in
+the stage docs as they land.
 
 ## Project tooling skills (stage 1.5)
 

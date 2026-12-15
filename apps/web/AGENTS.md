@@ -6,8 +6,9 @@
 - The backend is the monorepo sibling `apps/agent` (in `ai-file-agent-starter`);
   this app has no demo backend of its own. (The old `examples/demo-agent` was
   removed when the starter skeleton was created.)
-- The frontend has no agent API routes. The only server code is local attachment
-  storage (`POST /api/uploads`, `GET /api/files/[id]`).
+- The frontend has no agent API routes. Server code is limited to auth
+  (`/api/auth/login`, `/api/auth/logout`, `src/proxy.ts`) and attachment storage
+  (`POST /api/uploads`, `GET /api/files/[id]`).
 - Runtime configuration comes from browser `localStorage` (`deep-agent-config`) and
   falls back to `NEXT_PUBLIC_*` environment defaults. The Settings dialog wins.
 
@@ -26,11 +27,12 @@ pnpm typecheck
 pnpm verify           # format, lint, typecheck, test, build
 ```
 
-Automated tests cover `src/lib/uploads` only (vitest; validation, MIME,
-and client — added at monorepo stage 2, DOCX cases at stage 3) and run
-via `pnpm test`, wired into `pnpm verify`. Manual demo verification
-uses the monorepo sibling agent (`apps/agent`) and the starter plan's
-demo scenarios.
+Automated tests cover `src/lib/uploads` and `src/lib/auth` (vitest; validation,
+MIME, client, session/JWT, allowlist, rate limit — added at monorepo stages 2,
+3 and 5) and run via `pnpm test`, wired into `pnpm verify`. Modules that import
+`next/*` (route handlers, `proxy.ts`) are covered by runtime smoke checks.
+Manual demo verification uses the monorepo sibling agent (`apps/agent`) and the
+starter plan's demo scenarios.
 
 ## Architecture
 

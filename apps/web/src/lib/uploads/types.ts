@@ -89,6 +89,7 @@ export type UploadErrorCode =
   | "FILE_TOO_LARGE"
   | "INVALID_FILE_ID"
   | "NOT_FOUND"
+  | "UNAUTHORIZED"
   | "STORAGE_ERROR";
 
 export interface UploadErrorBody {

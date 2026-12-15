@@ -26,7 +26,7 @@ function isEnoent(error: unknown): boolean {
   );
 }
 
-function parseStoredFile(value: unknown): StoredFile {
+export function parseStoredFile(value: unknown): StoredFile {
   if (!value || typeof value !== "object") {
     throw new Error("Invalid metadata object");
   }
@@ -37,6 +37,7 @@ function parseStoredFile(value: unknown): StoredFile {
   const mimeType = record.mimeType;
   const size = record.size;
   const createdAt = record.createdAt;
+  const ownerEmail = record.ownerEmail;
 
   if (
     typeof id !== "string" ||
@@ -48,7 +49,9 @@ function parseStoredFile(value: unknown): StoredFile {
     typeof size !== "number" ||
     !Number.isFinite(size) ||
     size < 0 ||
-    typeof createdAt !== "string"
+    typeof createdAt !== "string" ||
+    (ownerEmail !== undefined &&
+      (typeof ownerEmail !== "string" || ownerEmail.length === 0))
   ) {
     throw new Error("Invalid metadata fields");
   }
@@ -59,6 +62,7 @@ function parseStoredFile(value: unknown): StoredFile {
     mimeType: mimeType as SupportedAttachmentMimeType,
     size,
     createdAt,
+    ...(ownerEmail ? { ownerEmail } : {}),
   };
 }
 
@@ -81,10 +85,12 @@ export class LocalFileStorage implements FileStorage {
     data,
     filename,
     mimeType,
+    ownerEmail,
   }: {
     data: Uint8Array;
     filename: string;
     mimeType: SupportedAttachmentMimeType;
+    ownerEmail?: string;
   }): Promise<StoredFile> {
     await mkdir(this.rootDir, { recursive: true });
 
@@ -96,6 +102,7 @@ export class LocalFileStorage implements FileStorage {
       mimeType,
       size: data.byteLength,
       createdAt: new Date().toISOString(),
+      ...(ownerEmail ? { ownerEmail } : {}),
     };
 
     try {

@@ -165,5 +165,6 @@ To use this UI with a real agent:
    `ui`).
 4. If you want attachments, implement the optional tools in
    [backend-contract.md](backend-contract.md).
-5. Replace `LocalFileStorage` with durable storage and add authentication before
-   exposing the upload routes publicly.
+5. Select durable storage with `STORAGE_DRIVER=vercel-blob` (or add another
+   `FileStorage` adapter) and add authentication before exposing the upload routes
+   publicly.

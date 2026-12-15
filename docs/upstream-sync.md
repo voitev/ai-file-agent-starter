@@ -77,8 +77,15 @@ Recorded at skeleton creation (stage 1):
   card. The backend gained the `fetch_docx` tool backed by `mammoth`
   (new dependency in `apps/agent`), returning extracted text with the same
   truncation contract as `fetch_text`.
+- Vercel Blob storage (stage 4): `apps/web` gained a `VercelBlobStorage`
+  adapter behind the existing `FileStorage` interface, selected by
+  `STORAGE_DRIVER=vercel-blob` (`@vercel/blob` 2.9.0 pinned exact in
+  `apps/web`; private blobs at `attachments/<uuid>.bin` plus a JSON sidecar,
+  mirroring the local layout). `StoredFile` and the `save()` input gained an
+  optional `ownerEmail` for stage 5; the local adapter persists it in its
+  sidecar through the same shared metadata parser.
 
-Later divergences (Vercel Blob storage, authorization)
+Later divergences (authorization)
 are demo features developed here and exported at release time; they are
 documented in the stage docs as they land.
 

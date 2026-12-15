@@ -14,8 +14,10 @@ repository documents only capabilities that were verified.
 - **Attachment storage is local-development only.** There is no authentication, rate
   limiting, retention policy, or virus scanning. Do not expose `/api/uploads` or
   `/api/files/:id` as-is in a public deployment.
-- **No durable storage adapter.** Files live on the local filesystem under
-  `.data/uploads`. There is no S3, R2, Supabase Storage, or database adapter.
+- **Durable storage is opt-in.** The default driver keeps files on the local
+  filesystem under `.data/uploads`; a private Vercel Blob adapter is available via
+  `STORAGE_DRIVER=vercel-blob`. There is no S3, R2, Supabase Storage, or database
+  adapter, and no retention or cleanup.
 - **No orphan cleanup.** Files are not deleted automatically when a draft is abandoned
   or an attachment is removed before sending.
 - **The LangSmith API key is stored in the browser** when entered in Settings. Use a
@@ -31,7 +33,7 @@ repository documents only capabilities that were verified.
 ## Future work
 
 - Reusable chat packages for other agents.
-- Durable storage adapter with retention and cleanup.
+- Retention and cleanup for stored attachments (and additional storage adapters).
 - Automated tests and a CI test job.
 - Authentication, authorization, and rate limiting for uploads and deployments.
 - Debug step mode in the UI.

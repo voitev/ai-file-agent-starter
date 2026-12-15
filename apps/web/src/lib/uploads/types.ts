@@ -62,6 +62,8 @@ export interface StoredFile {
   mimeType: SupportedAttachmentMimeType;
   size: number;
   createdAt: string;
+  /** Email of the authenticated user who uploaded the file (stage 5 ownership). */
+  ownerEmail?: string;
 }
 
 export interface FileStorage {
@@ -69,6 +71,7 @@ export interface FileStorage {
     data: Uint8Array;
     filename: string;
     mimeType: SupportedAttachmentMimeType;
+    ownerEmail?: string;
   }): Promise<StoredFile>;
 
   read(id: string): Promise<{

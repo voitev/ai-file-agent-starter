@@ -21,6 +21,8 @@ Copy `.env.example` to `.env.local` if you want non-default values.
 | `NEXT_PUBLIC_LANGGRAPH_ASSISTANT_ID` | `agent`                 | yes                | Graph name or deployed assistant UUID         |
 | `NEXT_PUBLIC_LANGSMITH_API_KEY`      | empty                   | yes                | Optional LangSmith API key                    |
 | `NEXT_PUBLIC_APP_ORIGIN`             | `http://127.0.0.1:3000` | yes                | Absolute origin used in attachment `fetchUrl` |
+| `STORAGE_DRIVER`                     | `local`                 | no                 | Attachment storage: `local` or `vercel-blob`  |
+| `BLOB_READ_WRITE_TOKEN`              | empty                   | no                 | Required for `vercel-blob`; server-side only  |
 | `UPLOAD_DIR`                         | `.data/uploads`         | no                 | Local attachment storage directory            |
 | `MAX_IMAGE_UPLOAD_BYTES`             | `10485760` (10 MB)      | no                 | Image upload limit                            |
 | `MAX_AUDIO_UPLOAD_BYTES`             | `10485760` (10 MB)      | no                 | Audio upload limit                            |
@@ -36,7 +38,9 @@ Notes:
 - `NEXT_PUBLIC_APP_ORIGIN` is only needed when the agent process cannot reach the
   browser origin (for example, when the agent runs in Docker or WSL). The bundled demo
   does not read attachments, but the frontend still builds `fetchUrl` values.
-- `UPLOAD_DIR` must not be inside `public/`.
+- `STORAGE_DRIVER=vercel-blob` requires `BLOB_READ_WRITE_TOKEN` and fails loudly
+  without it (no silent fallback to local storage). `UPLOAD_DIR` only applies to the
+  `local` driver and must not be inside `public/`.
 - The upload limits are enforced on the client and the server. The server also checks
   MIME types and magic bytes.
 

@@ -151,24 +151,32 @@ Per-kind hints:
 
 The bundled agent (`apps/agent` in the same monorepo) implements all five tools.
 
-## Local storage layout
+## Storage layouts
+
+Both drivers mirror the same layout and never use original filenames as paths.
+
+Local (`STORAGE_DRIVER=local`, the default):
 
 - Default directory: `.data/uploads`, outside `public/`.
 - `UPLOAD_DIR` can override the directory.
 - Each file is stored as `<uuid>.bin`; metadata is `<uuid>.json`.
-- Original filenames are display metadata only and are never used as paths.
 - `.data/` is ignored by Git.
-- Files are not deleted automatically.
+
+Vercel Blob (`STORAGE_DRIVER=vercel-blob`, requires `BLOB_READ_WRITE_TOKEN`):
+
+- Each file is stored as a private blob at `attachments/<uuid>.bin`; metadata
+  is a private JSON sidecar at `attachments/<uuid>.json`.
+- Blobs are only served through `/api/files/[id]`; the token is server-side
+  only and must never be a `NEXT_PUBLIC_*` variable.
+- Selecting `vercel-blob` without a token fails loudly instead of falling
+  back to local storage.
+
+Files are not deleted automatically by either driver (no retention policy).
 
 ## Storage boundary
 
-`src/lib/uploads/server/index.ts` is the only place that selects a storage provider:
-
-```ts
-export function getFileStorage(): FileStorage {
-  return new LocalFileStorage();
-}
-```
+`src/lib/uploads/server/index.ts` is the only place that selects a storage provider,
+based on `STORAGE_DRIVER` (`local` by default, or `vercel-blob`).
 
 The shared interface is defined in `src/lib/uploads/types.ts`:
 
@@ -178,6 +186,7 @@ interface FileStorage {
     data: Uint8Array;
     filename: string;
     mimeType: SupportedAttachmentMimeType;
+    ownerEmail?: string;
   }): Promise<StoredFile>;
 
   read(id: string): Promise<{
@@ -189,8 +198,11 @@ interface FileStorage {
 }
 ```
 
+`StoredFile` may carry an optional `ownerEmail` (persisted in the metadata sidecar
+by both drivers; used for ownership checks after authentication is added).
+
 API routes and chat components depend on `FileStorage`, not on the filesystem. To
-replace local storage with S3, R2, Supabase Storage, or a database, implement the
+add another provider (S3, R2, Supabase Storage, or a database), implement the
 interface and return it from `getFileStorage()`.
 
 ## Validation and security

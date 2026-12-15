@@ -14,9 +14,7 @@
     "lint:fix": "eslint . --fix",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "typecheck": "tsc --noEmit && pnpm demo:typecheck",
-    "demo:dev": "pnpm --dir examples/demo-agent dev",
-    "demo:typecheck": "pnpm --dir examples/demo-agent typecheck",
+    "typecheck": "tsc --noEmit",
     "verify": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm build"
   },
   "dependencies": {

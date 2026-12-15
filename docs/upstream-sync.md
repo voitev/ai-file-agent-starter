@@ -27,6 +27,13 @@ Recorded at skeleton creation (stage 1):
 - The retired dev copy's unique `.gitignore` line
   (`/PUBLISHING.release-starter.md`) was **not** carried over: publishing
   notes are not used in the starter.
+- `apps/agent/plans/ai-file-agent-starter-plan.md` removed (stage 1.5,
+  plan relocation): the canonical starter plan now lives at this monorepo
+  root in `plans/ai-file-agent-starter-plan.md`, outside both subtree
+  prefixes, so it is not exported to either showcase. The stale copy that
+  arrived with the `apps/agent` seed import is deleted here and will be
+  removed from `voitev/deep-agent-server` by the stage-8 export. The
+  backend showcase keeps a stub pointing at the canonical plan.
 
 Later divergences (file types, DOCX, Vercel Blob storage, authorization)
 are demo features developed here and exported at release time; they are

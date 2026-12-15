@@ -80,6 +80,7 @@ function normalizeAttachmentReference(
     (kind !== "image" &&
       kind !== "audio" &&
       kind !== "pdf" &&
+      kind !== "document" &&
       kind !== "text") ||
     typeof filename !== "string" ||
     filename.length === 0 ||

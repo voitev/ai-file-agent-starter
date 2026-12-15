@@ -69,7 +69,16 @@ Recorded at skeleton creation (stage 1):
   Live precheck for stage 2: `qwen/qwen3-asr-1.7b` on OpenRouter accepts both
   WAV and MP3 (real requests, HTTP 200, correct transcripts).
 
-Later divergences (file types, DOCX, Vercel Blob storage, authorization)
+- DOCX support (stage 3, 2026-12-15): `apps/web` gained a new `document`
+  kind for `application/vnd.openxmlformats-officedocument.wordprocessingml.document`.
+  Detection requires the ZIP `PK\x03\x04` header plus a `word/document.xml`
+  entry (a renamed XLSX/plain ZIP is rejected), with a
+  `MAX_DOCUMENT_UPLOAD_BYTES` limit (25 MB default) and a document preview
+  card. The backend gained the `fetch_docx` tool backed by `mammoth`
+  (new dependency in `apps/agent`), returning extracted text with the same
+  truncation contract as `fetch_text`.
+
+Later divergences (Vercel Blob storage, authorization)
 are demo features developed here and exported at release time; they are
 documented in the stage docs as they land.
 

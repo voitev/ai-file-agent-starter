@@ -25,6 +25,7 @@ Copy `.env.example` to `.env.local` if you want non-default values.
 | `MAX_IMAGE_UPLOAD_BYTES`             | `10485760` (10 MB)      | no                 | Image upload limit                            |
 | `MAX_AUDIO_UPLOAD_BYTES`             | `10485760` (10 MB)      | no                 | Audio upload limit                            |
 | `MAX_PDF_UPLOAD_BYTES`               | `26214400` (25 MB)      | no                 | PDF upload limit                              |
+| `MAX_DOCUMENT_UPLOAD_BYTES`          | `26214400` (25 MB)      | no                 | Word (.docx) upload limit                     |
 | `MAX_TEXT_UPLOAD_BYTES`              | `1048576` (1 MB)        | no                 | Text-like upload limit                        |
 
 Notes:

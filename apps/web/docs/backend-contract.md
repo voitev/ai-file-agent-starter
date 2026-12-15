@@ -35,7 +35,7 @@ uploaded files.
 | Field       | Meaning                                              |
 | ----------- | ---------------------------------------------------- |
 | `id`        | File UUID; also the stored file name                 |
-| `kind`      | `image`, `audio`, `pdf`, or `text`                   |
+| `kind`      | `image`, `audio`, `pdf`, `document`, or `text`       |
 | `filename`  | Display name only; never used as a path              |
 | `mimeType`  | Supported MIME type                                  |
 | `size`      | Byte length                                          |
@@ -108,7 +108,7 @@ The demo does not implement attachment tools.
 
 ## Optional attachment tools
 
-A backend that wants to read attachments can implement four tools. All four share the
+A backend that wants to read attachments can implement five tools. All five share the
 same security rules.
 
 ```ts
@@ -133,6 +133,12 @@ interface FetchPdfInput {
   pageRange?: string;
 }
 
+interface FetchDocxInput {
+  attachmentId?: string;
+  fetchUrl?: string;
+  url?: string;
+}
+
 interface FetchTextInput {
   attachmentId?: string;
   fetchUrl?: string;
@@ -145,14 +151,15 @@ call needs at least one of these fields.
 
 ### Security rules
 
-All four tools must:
+All five tools must:
 
 1. Accept only the configured chat-app origin (for example `http://127.0.0.1:3000`).
 2. Accept only paths matching `/api/files/<uuid>`.
 3. Reject redirects (`redirect: "error"`), never follow them.
 4. Use a configurable timeout (for example 15 seconds).
 5. Cap the response body with a configurable per-tool limit (defaults: 15 MB images,
-   10 MB audio, 25 MB PDFs, 1 MB text) and fail on `Content-Length` overflow.
+   10 MB audio, 25 MB PDFs, 25 MB DOCX, 1 MB text) and fail on `Content-Length`
+   overflow.
 6. Validate `Content-Type` **and** magic bytes before using the payload. Text-like
    files are the exception: they have no magic bytes, so validate one of
    `text/plain`, `text/markdown`, `text/csv`, `application/json`, decode UTF-8, and
@@ -204,6 +211,32 @@ page range and retry. Apply page and character limits so a large document cannot
 up the context window. If text cannot be extracted, return a readable tool error
 instead of throwing.
 
+### `fetch_docx`
+
+Downloads the Word document, extracts its text (headings and paragraphs as plain
+text; tables flattened to their cell text), and returns:
+
+```ts
+{
+  ok: true;
+  kind: "document";
+  filename?: string;
+  mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+  bytes: number;
+  chars: number;
+  totalChars: number;
+  truncated: boolean;
+  text: string;
+}
+```
+
+`text` is capped (for example 50,000 characters). When the document is longer, set
+`truncated: true` and include an explicit `[... truncated after N of M characters]`
+marker, as in `fetch_text`. A DOCX file is a ZIP package, so validate more than the
+`PK\x03\x04` header: require the `word/document.xml` entry and reject plain ZIP,
+XLSX, and PPTX payloads renamed to `.docx`. A corrupt or unreadable package returns
+a readable tool error instead of throwing.
+
 ### `fetch_text`
 
 Downloads the file, validates a text-like MIME type (`text/plain`, `text/markdown`,
@@ -234,7 +267,7 @@ Return readable tool results instead of throwing:
 ```ts
 {
   ok: false;
-  kind: "image" | "audio" | "pdf" | "text";
+  kind: "image" | "audio" | "pdf" | "document" | "text";
   error: {
     code: string;
     message: string;
@@ -255,6 +288,8 @@ Return readable tool results instead of throwing:
   MP4.
 - A PDF may be a scan without a text layer: report that instead of returning empty
   content.
+- A DOCX shares its ZIP signature with XLSX and other Office packages: check for the
+  `word/document.xml` entry, not just the `PK` header, before extracting.
 - TXT has no magic bytes. A binary payload that happens to be valid UTF-8 without NUL
   bytes can pass the chat-app check; if `fetch_text` cannot decode it, return a tool
   error.
@@ -277,11 +312,11 @@ Return readable tool results instead of throwing:
 - [ ] `messages` state is implemented; optional state keys are documented.
 - [ ] HITL tools use `interruptOn` and return `actionRequests` / `reviewConfigs`.
 - [ ] Attachment reference parser with a strict JSON schema and a size guard.
-- [ ] `fetch_image`, `fetch_audio`, `fetch_pdf`, and `fetch_text` use the same
-      allowlist/timeout/body-limit rules.
+- [ ] `fetch_image`, `fetch_audio`, `fetch_pdf`, `fetch_docx`, and `fetch_text` use
+      the same allowlist/timeout/body-limit rules.
 - [ ] Tool errors are returned as tool results, not exceptions.
 - [ ] No secret or auth token is required from the chat app.
-- [ ] Manual tests for text, image, audio, PDF, and TXT attachments.
+- [ ] Manual tests for text, image, audio, PDF, DOCX, and TXT attachments.
 
 ## Related docs
 

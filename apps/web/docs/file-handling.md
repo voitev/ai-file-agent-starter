@@ -21,17 +21,19 @@ reference. Whether it can read the file depends on the backend tools.
 
 ## Supported files and limits
 
-| Kind  | MIME types                                                         | Default limit |
-| ----- | ------------------------------------------------------------------ | ------------- |
-| Image | `image/jpeg`, `image/png`, `image/webp`, `image/gif`, `image/avif` | 10 MB         |
-| Audio | `audio/webm`, `audio/ogg`, `audio/mp4`, `audio/mpeg`, `audio/wav`  | 10 MB         |
-| PDF   | `application/pdf`                                                  | 25 MB         |
-| Text  | `text/plain`, `text/markdown`, `text/csv`, `application/json`      | 1 MB          |
+| Kind     | MIME types                                                                | Default limit |
+| -------- | ------------------------------------------------------------------------- | ------------- |
+| Image    | `image/jpeg`, `image/png`, `image/webp`, `image/gif`, `image/avif`        | 10 MB         |
+| Audio    | `audio/webm`, `audio/ogg`, `audio/mp4`, `audio/mpeg`, `audio/wav`         | 10 MB         |
+| PDF      | `application/pdf`                                                         | 25 MB         |
+| Document | `application/vnd.openxmlformats-officedocument.wordprocessingml.document` | 25 MB         |
+| Text     | `text/plain`, `text/markdown`, `text/csv`, `application/json`             | 1 MB          |
 
 - Maximum 4 attachments per message, shared across all kinds.
 - Audio recording is limited to 2 minutes.
 - Limits can be changed with `MAX_IMAGE_UPLOAD_BYTES`, `MAX_AUDIO_UPLOAD_BYTES`,
-  `MAX_PDF_UPLOAD_BYTES`, and `MAX_TEXT_UPLOAD_BYTES`.
+  `MAX_PDF_UPLOAD_BYTES`, `MAX_DOCUMENT_UPLOAD_BYTES`, and
+  `MAX_TEXT_UPLOAD_BYTES`.
 - The client and the server both enforce the limits.
 - The browser MIME type is only a hint. Text-like files are matched by extension
   (`.txt`, `.md`, `.csv`, `.json`), and browser aliases such as `audio/x-wav` or
@@ -119,7 +121,7 @@ machine-readable reference:
 | Field       | Meaning                                              |
 | ----------- | ---------------------------------------------------- |
 | `id`        | File UUID; also the stored file name                 |
-| `kind`      | `image`, `audio`, `pdf`, or `text`                   |
+| `kind`      | `image`, `audio`, `pdf`, `document`, or `text`       |
 | `filename`  | Display name only; never used as a path              |
 | `mimeType`  | Supported MIME type                                  |
 | `size`      | Byte length                                          |
@@ -139,14 +141,15 @@ Important details:
 
 Per-kind hints:
 
-| Kind  | Hint summary                                                             |
-| ----- | ------------------------------------------------------------------------ |
-| Image | Use `fetch_image` with `fetchUrl`                                        |
-| Audio | Use `fetch_audio` with `fetchUrl`                                        |
-| PDF   | Use `fetch_pdf` if available; otherwise tell the user it cannot be read  |
-| Text  | Use `fetch_text` if available; otherwise tell the user it cannot be read |
+| Kind     | Hint summary                                                             |
+| -------- | ------------------------------------------------------------------------ |
+| Image    | Use `fetch_image` with `fetchUrl`                                        |
+| Audio    | Use `fetch_audio` with `fetchUrl`                                        |
+| PDF      | Use `fetch_pdf` if available; otherwise tell the user it cannot be read  |
+| Document | Use `fetch_docx` if available; otherwise tell the user it cannot be read |
+| Text     | Use `fetch_text` if available; otherwise tell the user it cannot be read |
 
-The bundled agent (`apps/agent` in the same monorepo) implements all four tools.
+The bundled agent (`apps/agent` in the same monorepo) implements all five tools.
 
 ## Local storage layout
 
@@ -196,6 +199,8 @@ interface and return it from `getFileStorage()`.
   - JPEG, PNG, WebP, GIF (`GIF87a`/`GIF89a`), AVIF (`ftyp` + `avif`/`avis` brand);
   - WebM, OGG, MP4 (`ftyp`), WAV (`RIFF` + `WAVE`), MP3 (`ID3` or an MPEG frame header);
   - PDF (`%PDF-` in the first 1 KB);
+  - DOCX (ZIP `PK\x03\x04` header plus a `word/document.xml` entry — a renamed
+    XLSX or plain ZIP archive is rejected);
   - Text-like `.txt`, `.md`, `.csv`, `.json`: valid UTF-8, no NUL bytes. The MIME
     type is chosen by the extension.
 - AVIF and MP4 both use an ISO `ftyp` box, so the image check runs before the audio

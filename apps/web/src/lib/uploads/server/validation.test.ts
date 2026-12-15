@@ -4,12 +4,16 @@ import type { AttachmentKind } from "../types";
 import {
   detectAttachmentMimeType,
   detectAudioMimeType,
+  detectDocumentMimeType,
   detectImageMimeType,
   detectPdfMimeType,
   detectTextMimeType,
   sanitizeFilename,
   validateAttachmentFile,
 } from "./validation";
+
+const DOCX_MIME =
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 
 const GIF87A = Buffer.from("GIF87a\u0000\u0000", "ascii");
 const GIF89A = Buffer.from("GIF89a\u0000\u0000", "ascii");
@@ -41,11 +45,21 @@ const MP3_ID3 = Buffer.concat([
   Buffer.from("ID3", "ascii"),
   Buffer.from([0x03, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00]),
 ]);
+const DOCX = Buffer.concat([
+  Buffer.from([0x50, 0x4b, 0x03, 0x04, 0x14, 0x00, 0x06, 0x00]),
+  Buffer.from("word/document.xml", "ascii"),
+  Buffer.from([0x00, 0x00, 0x00, 0x00]),
+]);
+const GENERIC_ZIP = Buffer.concat([
+  Buffer.from([0x50, 0x4b, 0x03, 0x04, 0x14, 0x00, 0x06, 0x00]),
+  Buffer.from("xl/workbook.xml", "ascii"),
+]);
 
 const LIMITS: Record<AttachmentKind, number> = {
   image: 1024,
   audio: 1024,
   pdf: 1024,
+  document: 1024,
   text: 1024,
 };
 
@@ -110,6 +124,12 @@ describe("detectAttachmentMimeType", () => {
     );
   });
 
+  it("resolves DOCX bytes as a document and rejects a renamed ZIP", () => {
+    expect(detectAttachmentMimeType(DOCX, "report.docx")).toBe(DOCX_MIME);
+    expect(detectAttachmentMimeType(GENERIC_ZIP, "report.docx")).toBeNull();
+    expect(detectAttachmentMimeType(DOCX, "report.txt")).toBe(DOCX_MIME);
+  });
+
   it("rejects a binary payload renamed to a text extension", () => {
     const binary = Buffer.from([0x00, 0x01, 0x02, 0x00]);
 
@@ -140,6 +160,20 @@ describe("detectTextMimeType", () => {
   it("rejects unsupported extensions", () => {
     expect(detectTextMimeType(Buffer.from("<html>"), "page.html")).toBeNull();
     expect(detectTextMimeType(Buffer.from("text"), "NOTES")).toBeNull();
+  });
+});
+
+describe("detectDocumentMimeType", () => {
+  it("detects a DOCX package by its main Word part entry", () => {
+    expect(detectDocumentMimeType(DOCX)).toBe(DOCX_MIME);
+  });
+
+  it("rejects other ZIP packages and the bare ZIP signature", () => {
+    expect(detectDocumentMimeType(GENERIC_ZIP)).toBeNull();
+    expect(
+      detectDocumentMimeType(Buffer.from([0x50, 0x4b, 0x03, 0x04]))
+    ).toBeNull();
+    expect(detectDocumentMimeType(Buffer.from("%PDF-1.7"))).toBeNull();
   });
 });
 
@@ -199,6 +233,28 @@ describe("validateAttachmentFile", () => {
     }
   });
 
+  it("accepts a DOCX file as kind document", async () => {
+    const validated = await validateAttachmentFile(
+      makeFile(DOCX, "report.docx", ""),
+      LIMITS
+    );
+
+    expect(validated).toMatchObject({
+      kind: "document",
+      mimeType: DOCX_MIME,
+      filename: "report.docx",
+    });
+  });
+
+  it("rejects a ZIP archive renamed to .docx", async () => {
+    await expect(
+      validateAttachmentFile(
+        makeFile(GENERIC_ZIP, "report.docx", DOCX_MIME),
+        LIMITS
+      )
+    ).rejects.toMatchObject({ code: "UNSUPPORTED_FILE_TYPE" });
+  });
+
   it("rejects an unsupported type", async () => {
     await expect(
       validateAttachmentFile(
@@ -221,6 +277,12 @@ describe("validateAttachmentFile", () => {
         { ...LIMITS, text: 4 }
       )
     ).rejects.toMatchObject({ code: "FILE_TOO_LARGE" });
+    await expect(
+      validateAttachmentFile(makeFile(DOCX, "report.docx", DOCX_MIME), {
+        ...LIMITS,
+        document: 4,
+      })
+    ).rejects.toMatchObject({ code: "FILE_TOO_LARGE" });
   });
 });
 
@@ -233,6 +295,7 @@ describe("sanitizeFilename", () => {
     expect(sanitizeFilename("", "audio/wav")).toBe("audio.wav");
     expect(sanitizeFilename("", "image/gif")).toBe("image.gif");
     expect(sanitizeFilename("", "image/avif")).toBe("image.avif");
+    expect(sanitizeFilename("", DOCX_MIME)).toBe("document.docx");
   });
 
   it("strips paths and control characters", () => {

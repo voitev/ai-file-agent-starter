@@ -42,12 +42,14 @@ export async function POST(request: Request): Promise<Response> {
       image: getMaxUploadBytes("image"),
       audio: getMaxUploadBytes("audio"),
       pdf: getMaxUploadBytes("pdf"),
+      document: getMaxUploadBytes("document"),
       text: getMaxUploadBytes("text"),
     };
     const hardLimit = Math.max(
       maxBytesByKind.image,
       maxBytesByKind.audio,
       maxBytesByKind.pdf,
+      maxBytesByKind.document,
       maxBytesByKind.text
     );
     const contentLength = Number(request.headers.get("content-length") ?? 0);

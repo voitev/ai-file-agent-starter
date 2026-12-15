@@ -31,7 +31,10 @@ export function AttachmentPreview({
     <div
       className={cn(
         "relative shrink-0 overflow-hidden rounded-md border border-border bg-sidebar",
-        kind === "audio" || kind === "pdf" || kind === "text"
+        kind === "audio" ||
+          kind === "pdf" ||
+          kind === "document" ||
+          kind === "text"
           ? "h-20 w-40"
           : "h-20 w-20"
       )}
@@ -50,7 +53,7 @@ export function AttachmentPreview({
             {formatFileSize(draft.file.size)}
           </span>
         </div>
-      ) : kind === "pdf" || kind === "text" ? (
+      ) : kind === "pdf" || kind === "document" || kind === "text" ? (
         <div className="flex h-full w-full flex-col justify-center gap-1 px-2">
           <span className="flex items-center gap-1 text-xs font-medium text-primary">
             {kind === "text" ? (

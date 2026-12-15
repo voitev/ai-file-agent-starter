@@ -18,6 +18,7 @@ import {
 } from "@/lib/uploads/attachments";
 import { MessageImageGrid } from "@/app/components/MessageImageGrid";
 import { MessageAudioPlayer } from "@/app/components/MessageAudioPlayer";
+import { MessageDocumentCard } from "@/app/components/MessageDocumentCard";
 import { MessagePdfCard } from "@/app/components/MessagePdfCard";
 import { MessageTextCard } from "@/app/components/MessageTextCard";
 import { cn } from "@/lib/utils";
@@ -61,6 +62,9 @@ export const ChatMessage = React.memo<ChatMessageProps>(
     );
     const pdfAttachments = attachments.filter(
       (attachment) => attachment.kind === "pdf"
+    );
+    const documentAttachments = attachments.filter(
+      (attachment) => attachment.kind === "document"
     );
     const textAttachments = attachments.filter(
       (attachment) => attachment.kind === "text"
@@ -147,6 +151,12 @@ export const ChatMessage = React.memo<ChatMessageProps>(
                     ))}
                     {pdfAttachments.map((attachment) => (
                       <MessagePdfCard
+                        key={attachment.id}
+                        attachment={attachment}
+                      />
+                    ))}
+                    {documentAttachments.map((attachment) => (
+                      <MessageDocumentCard
                         key={attachment.id}
                         attachment={attachment}
                       />

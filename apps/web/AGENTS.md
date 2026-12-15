@@ -23,13 +23,14 @@ pnpm lint:fix
 pnpm format
 pnpm format:check
 pnpm typecheck
-pnpm verify           # format, lint, typecheck, build
+pnpm verify           # format, lint, typecheck, test, build
 ```
 
-There is currently no automated test suite in this app. Manual demo
-verification uses the monorepo sibling agent (`apps/agent`) and the
-starter plan's demo scenarios; unit tests for `src/lib/uploads` are
-planned in stage 2 of the monorepo plan.
+Automated tests cover `src/lib/uploads` only (vitest; validation, MIME,
+and client — added at monorepo stage 2, DOCX cases at stage 3) and run
+via `pnpm test`, wired into `pnpm verify`. Manual demo verification
+uses the monorepo sibling agent (`apps/agent`) and the starter plan's
+demo scenarios.
 
 ## Architecture
 
@@ -75,8 +76,8 @@ planned in stage 2 of the monorepo plan.
 - Make focused changes and run `pnpm verify` before reporting completion.
 - Do not commit `.env`, `.data`, `.next`, `node_modules`, or `.langgraph_api`.
 - Do not claim that this app reads attachments itself: file-reading tools live
-  in `apps/agent`; this app only uploads, stores, and serves files. Do not
-  claim automated tests exist here until stage 2 adds them.
+  in `apps/agent`; this app only uploads, stores, and serves files. Automated
+  tests exist only for `src/lib/uploads` — do not claim broader coverage.
 
 <!-- BEGIN:nextjs-agent-rules -->
 

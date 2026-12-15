@@ -4,6 +4,7 @@ import type {
   AttachmentKind,
   SupportedAttachmentMimeType,
   SupportedAudioMimeType,
+  SupportedDocumentMimeType,
   SupportedImageMimeType,
   SupportedPdfMimeType,
   SupportedTextMimeType,
@@ -19,7 +20,7 @@ export interface ValidatedAttachment {
 }
 
 const UNSUPPORTED_FILE_MESSAGE =
-  "Only JPEG, PNG, WebP, GIF, and AVIF images, WebM, OGG, MP4, MP3, and WAV audio, PDF documents, and text-like files (.txt, .md, .csv, .json) are supported.";
+  "Only JPEG, PNG, WebP, GIF, and AVIF images, WebM, OGG, MP4, MP3, and WAV audio, PDF and Word (.docx) documents, and text-like files (.txt, .md, .csv, .json) are supported.";
 
 export function detectImageMimeType(
   data: Uint8Array
@@ -194,6 +195,52 @@ export function detectPdfMimeType(
   return null;
 }
 
+/**
+ * Searches for an ASCII needle in the payload by scanning offsets of its
+ * first byte, so the common case stays cheap on large uploads.
+ */
+function containsAscii(data: Uint8Array, needle: string): boolean {
+  const firstByte = needle.charCodeAt(0);
+  let offset = data.indexOf(firstByte);
+
+  while (offset !== -1 && offset + needle.length <= data.length) {
+    let matches = true;
+    for (let index = 1; index < needle.length; index += 1) {
+      if (data[offset + index] !== needle.charCodeAt(index)) {
+        matches = false;
+        break;
+      }
+    }
+    if (matches) {
+      return true;
+    }
+    offset = data.indexOf(firstByte, offset + 1);
+  }
+
+  return false;
+}
+
+export function detectDocumentMimeType(
+  data: Uint8Array
+): SupportedDocumentMimeType | null {
+  // A DOCX file is a ZIP package: the `PK\x03\x04` local header also matches
+  // XLSX, PPTX, and plain ZIP archives. Require the main Word part entry
+  // name, which ZIP stores in plain text in its headers, so a renamed
+  // spreadsheet or archive is not accepted as a Word document.
+  if (
+    data.length < 4 ||
+    data[0] !== 0x50 ||
+    data[1] !== 0x4b ||
+    data[2] !== 0x03 ||
+    data[3] !== 0x04 ||
+    !containsAscii(data, "word/document.xml")
+  ) {
+    return null;
+  }
+
+  return "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+}
+
 export function detectAttachmentMimeType(
   data: Uint8Array,
   filename: string
@@ -202,6 +249,7 @@ export function detectAttachmentMimeType(
     detectImageMimeType(data) ??
     detectAudioMimeType(data) ??
     detectPdfMimeType(data) ??
+    detectDocumentMimeType(data) ??
     detectTextMimeType(data, filename)
   );
 }
@@ -252,6 +300,8 @@ const MIME_EXTENSIONS: Record<SupportedAttachmentMimeType, string> = {
   "audio/mpeg": "mp3",
   "audio/wav": "wav",
   "application/pdf": "pdf",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document":
+    "docx",
   "text/plain": "txt",
   "text/markdown": "md",
   "text/csv": "csv",
@@ -282,6 +332,8 @@ export function sanitizeFilename(
       ? "audio"
       : kind === "pdf"
       ? "pdf"
+      : kind === "document"
+      ? "document"
       : kind === "text"
       ? "text"
       : "image";
@@ -300,6 +352,7 @@ export async function validateAttachmentFile(
     maxBytesByKind.image,
     maxBytesByKind.audio,
     maxBytesByKind.pdf,
+    maxBytesByKind.document,
     maxBytesByKind.text
   );
   if (file.size > hardLimit) {
@@ -346,6 +399,8 @@ export async function validateAttachmentFile(
         ? "Audio"
         : kind === "pdf"
         ? "PDF"
+        : kind === "document"
+        ? "Document"
         : kind === "text"
         ? "Text"
         : "Image";

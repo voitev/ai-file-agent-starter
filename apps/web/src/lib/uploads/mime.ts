@@ -3,6 +3,7 @@ import {
   MIME_TYPE_ALIASES,
   SUPPORTED_ATTACHMENT_MIME_TYPES,
   SUPPORTED_AUDIO_MIME_TYPES,
+  SUPPORTED_DOCUMENT_MIME_TYPES,
   SUPPORTED_IMAGE_MIME_TYPES,
   SUPPORTED_PDF_MIME_TYPES,
   SUPPORTED_TEXT_MIME_TYPES,
@@ -11,6 +12,7 @@ import type {
   AttachmentKind,
   SupportedAttachmentMimeType,
   SupportedAudioMimeType,
+  SupportedDocumentMimeType,
   SupportedImageMimeType,
   SupportedPdfMimeType,
   SupportedTextMimeType,
@@ -74,6 +76,14 @@ export function isSupportedPdfMimeType(
   );
 }
 
+export function isSupportedDocumentMimeType(
+  value: string
+): value is SupportedDocumentMimeType {
+  return SUPPORTED_DOCUMENT_MIME_TYPES.includes(
+    normalizeMimeType(value) as SupportedDocumentMimeType
+  );
+}
+
 export function isSupportedTextMimeType(
   value: string
 ): value is SupportedTextMimeType {
@@ -95,6 +105,10 @@ export function getAttachmentKindFromMime(
 
   if (isSupportedPdfMimeType(value)) {
     return "pdf";
+  }
+
+  if (isSupportedDocumentMimeType(value)) {
+    return "document";
   }
 
   if (isSupportedTextMimeType(value)) {
@@ -123,6 +137,8 @@ export function isSupportedMimeForKind(
       return isSupportedAudioMimeType(value);
     case "pdf":
       return isSupportedPdfMimeType(value);
+    case "document":
+      return isSupportedDocumentMimeType(value);
     case "text":
       return isSupportedTextMimeType(value);
   }

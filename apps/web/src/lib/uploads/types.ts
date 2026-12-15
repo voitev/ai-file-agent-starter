@@ -14,6 +14,9 @@ export type SupportedAudioMimeType =
 
 export type SupportedPdfMimeType = "application/pdf";
 
+export type SupportedDocumentMimeType =
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+
 export type SupportedTextMimeType =
   | "text/plain"
   | "text/markdown"
@@ -24,9 +27,10 @@ export type SupportedAttachmentMimeType =
   | SupportedImageMimeType
   | SupportedAudioMimeType
   | SupportedPdfMimeType
+  | SupportedDocumentMimeType
   | SupportedTextMimeType;
 
-export type AttachmentKind = "image" | "audio" | "pdf" | "text";
+export type AttachmentKind = "image" | "audio" | "pdf" | "document" | "text";
 
 /**
  * Attachment metadata returned by the upload API. It never contains binary data.

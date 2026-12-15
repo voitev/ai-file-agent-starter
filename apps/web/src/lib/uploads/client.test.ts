@@ -25,11 +25,24 @@ describe("validateFileForUpload", () => {
     ).toBeNull();
   });
 
+  it("accepts a DOCX file with the canonical MIME type", () => {
+    expect(
+      validateFileForUpload(
+        makeFile(
+          "PK",
+          "report.docx",
+          "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+        )
+      )
+    ).toBeNull();
+  });
+
   it("falls back to the extension when the MIME type is empty", () => {
     expect(
       validateFileForUpload(makeFile("# Title", "notes.md", ""))
     ).toBeNull();
     expect(validateFileForUpload(makeFile("RIFF", "voice.wav", ""))).toBeNull();
+    expect(validateFileForUpload(makeFile("PK", "report.docx", ""))).toBeNull();
     expect(
       validateFileForUpload(makeFile("GIF89a", "anim.gif", ""))
     ).toBeNull();
@@ -70,6 +83,20 @@ describe("validateFileForUpload", () => {
     expect(
       validateFileForUpload(makeFile("", "notes.md", "text/markdown"))
     ).toBe("The selected file is empty.");
+  });
+
+  it("enforces the document limit", () => {
+    const oversized = "a".repeat(25 * 1024 * 1024 + 1);
+
+    expect(
+      validateFileForUpload(
+        makeFile(
+          oversized,
+          "report.docx",
+          "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+        )
+      )
+    ).toBe("Document must be 25 MB or smaller.");
   });
 
   it("enforces the text limit", () => {

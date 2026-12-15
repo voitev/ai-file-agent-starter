@@ -1,5 +1,6 @@
 import {
   DEFAULT_MAX_AUDIO_UPLOAD_BYTES,
+  DEFAULT_MAX_DOCUMENT_UPLOAD_BYTES,
   DEFAULT_MAX_IMAGE_UPLOAD_BYTES,
   DEFAULT_MAX_PDF_UPLOAD_BYTES,
   DEFAULT_MAX_TEXT_UPLOAD_BYTES,
@@ -36,6 +37,7 @@ function isChatAttachment(value: unknown): value is ChatAttachment {
     (kind === "image" ||
       kind === "audio" ||
       kind === "pdf" ||
+      kind === "document" ||
       kind === "text") &&
     typeof record.id === "string" &&
     typeof record.filename === "string" &&
@@ -74,6 +76,8 @@ function getClientMaxUploadBytes(kind: AttachmentKind): number {
       return DEFAULT_MAX_AUDIO_UPLOAD_BYTES;
     case "pdf":
       return DEFAULT_MAX_PDF_UPLOAD_BYTES;
+    case "document":
+      return DEFAULT_MAX_DOCUMENT_UPLOAD_BYTES;
     case "text":
       return DEFAULT_MAX_TEXT_UPLOAD_BYTES;
     default:
@@ -87,13 +91,14 @@ function formatMegabytes(bytes: number): string {
 }
 
 const UNSUPPORTED_FILE_MESSAGE =
-  "Only JPEG, PNG, WebP, GIF, and AVIF images, WebM, OGG, MP4, MP3, and WAV audio, PDF documents, and text-like files (.txt, .md, .csv, .json) are supported.";
+  "Only JPEG, PNG, WebP, GIF, and AVIF images, WebM, OGG, MP4, MP3, and WAV audio, PDF and Word (.docx) documents, and text-like files (.txt, .md, .csv, .json) are supported.";
 
 function getClientFallbackMaxUploadBytes(): number {
   return Math.max(
     DEFAULT_MAX_IMAGE_UPLOAD_BYTES,
     DEFAULT_MAX_AUDIO_UPLOAD_BYTES,
     DEFAULT_MAX_PDF_UPLOAD_BYTES,
+    DEFAULT_MAX_DOCUMENT_UPLOAD_BYTES,
     DEFAULT_MAX_TEXT_UPLOAD_BYTES
   );
 }
@@ -104,6 +109,8 @@ function kindLabel(kind: AttachmentKind): string {
       return "Audio";
     case "pdf":
       return "PDF";
+    case "document":
+      return "Document";
     case "text":
       return "Text";
     default:

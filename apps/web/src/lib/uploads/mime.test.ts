@@ -38,6 +38,11 @@ describe("getAttachmentKindFromMime", () => {
     expect(getAttachmentKindFromMime("audio/mpeg")).toBe("audio");
     expect(getAttachmentKindFromMime("audio/wav")).toBe("audio");
     expect(getAttachmentKindFromMime("application/pdf")).toBe("pdf");
+    expect(
+      getAttachmentKindFromMime(
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+      )
+    ).toBe("document");
     expect(getAttachmentKindFromMime("text/plain")).toBe("text");
     expect(getAttachmentKindFromMime("text/markdown")).toBe("text");
     expect(getAttachmentKindFromMime("text/csv")).toBe("text");
@@ -67,6 +72,9 @@ describe("getMimeTypeFromFilename", () => {
     expect(getMimeTypeFromFilename("voice.mp3")).toBe("audio/mpeg");
     expect(getMimeTypeFromFilename("voice.wav")).toBe("audio/wav");
     expect(getMimeTypeFromFilename("report.pdf")).toBe("application/pdf");
+    expect(getMimeTypeFromFilename("report.DOCX")).toBe(
+      "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+    );
     expect(getMimeTypeFromFilename("notes.txt")).toBe("text/plain");
     expect(getMimeTypeFromFilename("README.md")).toBe("text/markdown");
     expect(getMimeTypeFromFilename("data.csv")).toBe("text/csv");
@@ -87,6 +95,7 @@ describe("getAttachmentKindFromFilename", () => {
     expect(getAttachmentKindFromFilename("anim.gif")).toBe("image");
     expect(getAttachmentKindFromFilename("voice.mp3")).toBe("audio");
     expect(getAttachmentKindFromFilename("report.pdf")).toBe("pdf");
+    expect(getAttachmentKindFromFilename("report.docx")).toBe("document");
     expect(getAttachmentKindFromFilename("README.md")).toBe("text");
     expect(getAttachmentKindFromFilename("archive.zip")).toBeNull();
   });
@@ -101,16 +110,23 @@ describe("isSupportedMimeForKind", () => {
     expect(isSupportedMimeForKind("text", "text/markdown")).toBe(true);
     expect(isSupportedMimeForKind("text", "text/csv")).toBe(true);
     expect(isSupportedMimeForKind("text", "application/json")).toBe(true);
+    expect(
+      isSupportedMimeForKind(
+        "document",
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+      )
+    ).toBe(true);
   });
 
   it("rejects a type that belongs to another kind", () => {
     expect(isSupportedMimeForKind("image", "audio/mpeg")).toBe(false);
     expect(isSupportedMimeForKind("text", "image/gif")).toBe(false);
+    expect(isSupportedMimeForKind("document", "application/pdf")).toBe(false);
   });
 });
 
 describe("SUPPORTED_ATTACHMENT_MIME_TYPES", () => {
-  it("contains every MIME type required by the stage 2 contract", () => {
+  it("contains every MIME type required by the stage 2 and 3 contracts", () => {
     expect(SUPPORTED_ATTACHMENT_MIME_TYPES).toEqual(
       expect.arrayContaining([
         "image/jpeg",
@@ -124,6 +140,7 @@ describe("SUPPORTED_ATTACHMENT_MIME_TYPES", () => {
         "audio/mpeg",
         "audio/wav",
         "application/pdf",
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
         "text/plain",
         "text/markdown",
         "text/csv",

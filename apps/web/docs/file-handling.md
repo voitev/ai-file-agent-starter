@@ -1,8 +1,8 @@
 # File Handling and Local Storage
 
-The attachment pipeline is a frontend feature. The bundled demo agent is text-only and
-does not read attachments; a real backend can implement the optional tools described
-in [backend-contract.md](backend-contract.md).
+The attachment pipeline is a frontend feature. This app only uploads, stores, and
+serves files; the optional tools that read attachments live in the monorepo sibling
+`apps/agent` and are described in [backend-contract.md](backend-contract.md).
 
 This is a local-development implementation, not a production file service.
 
@@ -21,18 +21,21 @@ reference. Whether it can read the file depends on the backend tools.
 
 ## Supported files and limits
 
-| Kind  | MIME types                              | Default limit |
-| ----- | --------------------------------------- | ------------- |
-| Image | `image/jpeg`, `image/png`, `image/webp` | 10 MB         |
-| Audio | `audio/webm`, `audio/ogg`, `audio/mp4`  | 10 MB         |
-| PDF   | `application/pdf`                       | 25 MB         |
-| TXT   | `text/plain`                            | 1 MB          |
+| Kind  | MIME types                                                         | Default limit |
+| ----- | ------------------------------------------------------------------ | ------------- |
+| Image | `image/jpeg`, `image/png`, `image/webp`, `image/gif`, `image/avif` | 10 MB         |
+| Audio | `audio/webm`, `audio/ogg`, `audio/mp4`, `audio/mpeg`, `audio/wav`  | 10 MB         |
+| PDF   | `application/pdf`                                                  | 25 MB         |
+| Text  | `text/plain`, `text/markdown`, `text/csv`, `application/json`      | 1 MB          |
 
 - Maximum 4 attachments per message, shared across all kinds.
 - Audio recording is limited to 2 minutes.
 - Limits can be changed with `MAX_IMAGE_UPLOAD_BYTES`, `MAX_AUDIO_UPLOAD_BYTES`,
   `MAX_PDF_UPLOAD_BYTES`, and `MAX_TEXT_UPLOAD_BYTES`.
 - The client and the server both enforce the limits.
+- The browser MIME type is only a hint. Text-like files are matched by extension
+  (`.txt`, `.md`, `.csv`, `.json`), and browser aliases such as `audio/x-wav` or
+  `text/x-markdown` are normalized. The server always validates the bytes.
 
 ## Upload API
 
@@ -141,9 +144,9 @@ Per-kind hints:
 | Image | Use `fetch_image` with `fetchUrl`                                        |
 | Audio | Use `fetch_audio` with `fetchUrl`                                        |
 | PDF   | Use `fetch_pdf` if available; otherwise tell the user it cannot be read  |
-| TXT   | Use `fetch_text` if available; otherwise tell the user it cannot be read |
+| Text  | Use `fetch_text` if available; otherwise tell the user it cannot be read |
 
-The bundled demo does not implement these tools.
+The bundled agent (`apps/agent` in the same monorepo) implements all four tools.
 
 ## Local storage layout
 
@@ -190,10 +193,13 @@ interface and return it from `getFileStorage()`.
 ## Validation and security
 
 - The server validates MIME types and magic bytes:
-  - JPEG, PNG, WebP;
-  - WebM, OGG, MP4 (`ftyp`);
+  - JPEG, PNG, WebP, GIF (`GIF87a`/`GIF89a`), AVIF (`ftyp` + `avif`/`avis` brand);
+  - WebM, OGG, MP4 (`ftyp`), WAV (`RIFF` + `WAVE`), MP3 (`ID3` or an MPEG frame header);
   - PDF (`%PDF-` in the first 1 KB);
-  - TXT: `.txt`, valid UTF-8, no NUL bytes.
+  - Text-like `.txt`, `.md`, `.csv`, `.json`: valid UTF-8, no NUL bytes. The MIME
+    type is chosen by the extension.
+- AVIF and MP4 both use an ISO `ftyp` box, so the image check runs before the audio
+  check and matches the AVIF brand explicitly.
 - Filenames are sanitized; paths are derived from the UUID only.
 - The upload directory must not be inside `public/`.
 - **No authentication or rate limiting.** Do not expose `/api/uploads` or
@@ -209,7 +215,8 @@ interface and return it from `getFileStorage()`.
 ## Audio recording
 
 - The browser records audio with the microphone.
-- Accepted formats: `audio/webm`, `audio/ogg`, `audio/mp4`.
+- Recorded formats: `audio/webm`, `audio/ogg`, `audio/mp4`.
+- Uploaded audio files may also be `audio/mpeg` (MP3) and `audio/wav`.
 - Maximum recording duration is 2 minutes.
 - The browser's MIME type is normalized before upload.
 

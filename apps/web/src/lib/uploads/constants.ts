@@ -11,12 +11,16 @@ export const SUPPORTED_IMAGE_MIME_TYPES: readonly SupportedImageMimeType[] = [
   "image/jpeg",
   "image/png",
   "image/webp",
+  "image/gif",
+  "image/avif",
 ];
 
 export const SUPPORTED_AUDIO_MIME_TYPES: readonly SupportedAudioMimeType[] = [
   "audio/webm",
   "audio/ogg",
   "audio/mp4",
+  "audio/mpeg",
+  "audio/wav",
 ];
 
 export const SUPPORTED_PDF_MIME_TYPES: readonly SupportedPdfMimeType[] = [
@@ -25,7 +29,62 @@ export const SUPPORTED_PDF_MIME_TYPES: readonly SupportedPdfMimeType[] = [
 
 export const SUPPORTED_TEXT_MIME_TYPES: readonly SupportedTextMimeType[] = [
   "text/plain",
+  "text/markdown",
+  "text/csv",
+  "application/json",
 ];
+
+/**
+ * File extensions accepted for each text-like MIME type. The bytes decide the
+ * actual type on the server; the extension only selects the MIME label.
+ */
+export const TEXT_FILE_EXTENSION_MIME_TYPES: Readonly<
+  Record<string, SupportedTextMimeType>
+> = {
+  ".txt": "text/plain",
+  ".md": "text/markdown",
+  ".csv": "text/csv",
+  ".json": "application/json",
+};
+
+/**
+ * Every supported extension mapped to its canonical MIME type. Used as a
+ * fallback when the browser reports an empty or generic MIME type.
+ */
+export const FILE_EXTENSION_MIME_TYPES: Readonly<
+  Record<string, SupportedAttachmentMimeType>
+> = {
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".png": "image/png",
+  ".webp": "image/webp",
+  ".gif": "image/gif",
+  ".avif": "image/avif",
+  ".webm": "audio/webm",
+  ".ogg": "audio/ogg",
+  ".m4a": "audio/mp4",
+  ".mp4": "audio/mp4",
+  ".mp3": "audio/mpeg",
+  ".wav": "audio/wav",
+  ".pdf": "application/pdf",
+  ...TEXT_FILE_EXTENSION_MIME_TYPES,
+};
+
+/**
+ * Browser MIME aliases for the supported types. Browsers and operating systems
+ * report some types differently (`audio/x-wav`, `text/x-markdown`), so they are
+ * normalized before validation.
+ */
+export const MIME_TYPE_ALIASES: Readonly<
+  Record<string, SupportedAttachmentMimeType>
+> = {
+  "audio/x-wav": "audio/wav",
+  "audio/wave": "audio/wav",
+  "audio/vnd.wave": "audio/wav",
+  "text/x-markdown": "text/markdown",
+  "text/x-csv": "text/csv",
+  "application/x-json": "application/json",
+};
 
 export const SUPPORTED_ATTACHMENT_MIME_TYPES: readonly SupportedAttachmentMimeType[] =
   [
@@ -60,7 +119,7 @@ export const PDF_ATTACHMENT_REFERENCE_HINT =
   "The attachment is a PDF. If a PDF-reading tool is available (for example fetch_pdf), use it with fetchUrl to read the document before answering. If no such tool exists, tell the user that the PDF cannot be read.";
 
 export const TEXT_ATTACHMENT_REFERENCE_HINT =
-  "The attachment is a plain text file. If a text-reading tool is available (for example fetch_text), use it with fetchUrl to read the file contents before answering. If no such tool exists, tell the user that the text file cannot be read.";
+  "The attachment is a text-like file (for example .txt, .md, .csv, or .json). If a text-reading tool is available (for example fetch_text), use it with fetchUrl to read the file contents before answering. If no such tool exists, tell the user that the text file cannot be read.";
 
 export const ATTACHMENT_REFERENCE_HINTS: Record<AttachmentKind, string> = {
   image: IMAGE_ATTACHMENT_REFERENCE_HINT,

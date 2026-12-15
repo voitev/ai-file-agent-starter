@@ -1,10 +1,24 @@
-export type SupportedImageMimeType = "image/jpeg" | "image/png" | "image/webp";
+export type SupportedImageMimeType =
+  | "image/jpeg"
+  | "image/png"
+  | "image/webp"
+  | "image/gif"
+  | "image/avif";
 
-export type SupportedAudioMimeType = "audio/webm" | "audio/ogg" | "audio/mp4";
+export type SupportedAudioMimeType =
+  | "audio/webm"
+  | "audio/ogg"
+  | "audio/mp4"
+  | "audio/mpeg"
+  | "audio/wav";
 
 export type SupportedPdfMimeType = "application/pdf";
 
-export type SupportedTextMimeType = "text/plain";
+export type SupportedTextMimeType =
+  | "text/plain"
+  | "text/markdown"
+  | "text/csv"
+  | "application/json";
 
 export type SupportedAttachmentMimeType =
   | SupportedImageMimeType

@@ -1,4 +1,6 @@
 import {
+  FILE_EXTENSION_MIME_TYPES,
+  MIME_TYPE_ALIASES,
   SUPPORTED_ATTACHMENT_MIME_TYPES,
   SUPPORTED_AUDIO_MIME_TYPES,
   SUPPORTED_IMAGE_MIME_TYPES,
@@ -16,10 +18,36 @@ import type {
 
 /**
  * Removes optional MIME parameters such as `;codecs=opus` produced by
- * MediaRecorder and normalizes casing.
+ * MediaRecorder and normalizes casing. Browser aliases (`audio/x-wav`,
+ * `text/x-markdown`) are mapped to their canonical MIME type.
  */
 export function normalizeMimeType(value: string): string {
-  return value.split(";")[0]?.trim().toLowerCase() ?? "";
+  const base = value.split(";")[0]?.trim().toLowerCase() ?? "";
+  return MIME_TYPE_ALIASES[base] ?? base;
+}
+
+/**
+ * Resolves the MIME type from a file extension. Browsers report an empty or
+ * generic MIME type for some text-like files, so the extension is the second
+ * signal. The server still validates the bytes.
+ */
+export function getMimeTypeFromFilename(
+  filename: string
+): SupportedAttachmentMimeType | null {
+  const dot = filename.lastIndexOf(".");
+  if (dot <= 0 || dot === filename.length - 1) {
+    return null;
+  }
+
+  const extension = filename.slice(dot).toLowerCase();
+  return FILE_EXTENSION_MIME_TYPES[extension] ?? null;
+}
+
+export function getAttachmentKindFromFilename(
+  filename: string
+): AttachmentKind | null {
+  const mimeType = getMimeTypeFromFilename(filename);
+  return mimeType ? getAttachmentKindFromMime(mimeType) : null;
 }
 
 export function isSupportedImageMimeType(

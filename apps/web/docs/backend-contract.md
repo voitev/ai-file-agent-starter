@@ -152,9 +152,10 @@ All four tools must:
 3. Reject redirects (`redirect: "error"`), never follow them.
 4. Use a configurable timeout (for example 15 seconds).
 5. Cap the response body with a configurable per-tool limit (defaults: 15 MB images,
-   10 MB audio, 25 MB PDFs, 1 MB TXT) and fail on `Content-Length` overflow.
-6. Validate `Content-Type` **and** magic bytes before using the payload. TXT is the
-   exception: it has no magic bytes, so validate `text/plain` plus UTF-8 decoding and
+   10 MB audio, 25 MB PDFs, 1 MB text) and fail on `Content-Length` overflow.
+6. Validate `Content-Type` **and** magic bytes before using the payload. Text-like
+   files are the exception: they have no magic bytes, so validate one of
+   `text/plain`, `text/markdown`, `text/csv`, `application/json`, decode UTF-8, and
    reject NUL bytes.
 7. Never expose the URL to the model as a general-purpose URL fetcher.
 
@@ -205,14 +206,15 @@ instead of throwing.
 
 ### `fetch_text`
 
-Downloads the file, validates `text/plain`, decodes UTF-8, and returns:
+Downloads the file, validates a text-like MIME type (`text/plain`, `text/markdown`,
+`text/csv`, `application/json`), decodes strict UTF-8, and returns:
 
 ```ts
 {
   ok: true;
   kind: "text";
   filename?: string;
-  mimeType: "text/plain";
+  mimeType: "text/plain" | "text/markdown" | "text/csv" | "application/json";
   bytes: number;
   chars: number;
   totalChars: number;

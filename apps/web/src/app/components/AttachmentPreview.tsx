@@ -4,7 +4,10 @@ import React from "react";
 import { AlertCircle, FileText, FileType, Loader2, Mic, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { formatFileSize } from "@/lib/uploads/format";
-import { getAttachmentKindFromMime } from "@/lib/uploads/mime";
+import {
+  getAttachmentKindFromFilename,
+  getAttachmentKindFromMime,
+} from "@/lib/uploads/mime";
 import type { AttachmentDraft } from "@/app/hooks/useAttachments";
 
 interface AttachmentPreviewProps {
@@ -21,6 +24,7 @@ export function AttachmentPreview({
   const kind =
     draft.attachment?.kind ??
     getAttachmentKindFromMime(draft.file.type) ??
+    getAttachmentKindFromFilename(draft.file.name) ??
     "image";
 
   return (

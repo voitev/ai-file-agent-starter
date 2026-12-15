@@ -29,5 +29,11 @@ export default tseslint.config(
         { allowConstantExport: true },
       ],
     },
+  },
+  {
+    files: ["**/*.test.ts"],
+    languageOptions: {
+      globals: { ...globals.browser, ...globals.node },
+    },
   }
 );

@@ -653,7 +653,7 @@ export const ChatInterface = React.memo<ChatInterfaceProps>(({ assistant }) => {
                 <input
                   ref={fileInputRef}
                   type="file"
-                  accept="image/jpeg,image/png,image/webp,application/pdf,.txt,text/plain"
+                  accept="image/jpeg,image/png,image/webp,image/gif,image/avif,audio/mpeg,audio/wav,application/pdf,.txt,.md,.csv,.json,text/plain,text/markdown,text/csv,application/json"
                   multiple
                   className="hidden"
                   onChange={handleFilesSelected}

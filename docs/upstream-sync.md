@@ -56,6 +56,19 @@ Recorded at skeleton creation (stage 1):
   auto-generates there (reverting them just re-dirties the tree on the
   next dev run, so they are committed with this change).
 
+- File-type expansion (stage 2, 2026-12-15): `apps/web` gained
+  `image/gif`, `image/avif`, `audio/mpeg`, `audio/wav`, `text/markdown`,
+  `text/csv` and `application/json` support in `src/lib/uploads`, browser MIME
+  aliases (`audio/x-wav`, `text/x-markdown`) and an extension fallback for
+  empty/generic browser MIME types. `fetch_image` needed no changes (its
+  `Accept` header and magic-byte detector already covered GIF/AVIF); the
+  backend changes are `audio-format.ts` (MP3/WAV), `fetch_text.tool.ts`
+  (text-like MIME types) and the prompt wording in `agent.ts`. Unit tests
+  were added on both sides: `vitest` became an `apps/web` devDependency with
+  tests limited to `src/lib/uploads/**`, wired into `pnpm verify`.
+  Live precheck for stage 2: `qwen/qwen3-asr-1.7b` on OpenRouter accepts both
+  WAV and MP3 (real requests, HTTP 200, correct transcripts).
+
 Later divergences (file types, DOCX, Vercel Blob storage, authorization)
 are demo features developed here and exported at release time; they are
 documented in the stage docs as they land.

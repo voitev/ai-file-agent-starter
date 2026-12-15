@@ -4,7 +4,12 @@ import {
   DEFAULT_MAX_PDF_UPLOAD_BYTES,
   DEFAULT_MAX_TEXT_UPLOAD_BYTES,
 } from "./constants";
-import { getAttachmentKindFromMime, isSupportedMimeForKind } from "./mime";
+import {
+  getAttachmentKindFromFilename,
+  getAttachmentKindFromMime,
+  isSupportedMimeForKind,
+  normalizeMimeType,
+} from "./mime";
 import type { AttachmentKind, ChatAttachment, UploadErrorCode } from "./types";
 
 export type UploadClientErrorCode =
@@ -81,45 +86,56 @@ function formatMegabytes(bytes: number): string {
   return `${Number.isInteger(megabytes) ? megabytes : megabytes.toFixed(1)} MB`;
 }
 
+const UNSUPPORTED_FILE_MESSAGE =
+  "Only JPEG, PNG, WebP, GIF, and AVIF images, WebM, OGG, MP4, MP3, and WAV audio, PDF documents, and text-like files (.txt, .md, .csv, .json) are supported.";
+
+function getClientFallbackMaxUploadBytes(): number {
+  return Math.max(
+    DEFAULT_MAX_IMAGE_UPLOAD_BYTES,
+    DEFAULT_MAX_AUDIO_UPLOAD_BYTES,
+    DEFAULT_MAX_PDF_UPLOAD_BYTES,
+    DEFAULT_MAX_TEXT_UPLOAD_BYTES
+  );
+}
+
+function kindLabel(kind: AttachmentKind): string {
+  switch (kind) {
+    case "audio":
+      return "Audio";
+    case "pdf":
+      return "PDF";
+    case "text":
+      return "Text";
+    default:
+      return "Image";
+  }
+}
+
 export function validateFileForUpload(file: File): string | null {
   if (file.size <= 0) {
     return "The selected file is empty.";
   }
 
-  const kind =
-    file.type.length > 0 ? getAttachmentKindFromMime(file.type) : null;
+  const mimeType = normalizeMimeType(file.type);
+  const kindFromMime = mimeType ? getAttachmentKindFromMime(mimeType) : null;
+  const kindFromFilename = getAttachmentKindFromFilename(file.name);
+  const isGenericMimeType =
+    mimeType.length === 0 || mimeType === "application/octet-stream";
 
-  if (file.type.length > 0 && !kind) {
-    return "Only JPEG, PNG, and WebP images, WebM, OGG, or MP4 audio, PDF documents, and plain text (.txt) files are supported.";
+  // A browser-reported MIME type that is neither supported nor generic is a
+  // hard client-side rejection. Otherwise the extension is the fallback: the
+  // server still validates the bytes, so a renamed file is rejected there.
+  if (!kindFromMime && !kindFromFilename && !isGenericMimeType) {
+    return UNSUPPORTED_FILE_MESSAGE;
   }
 
-  if (kind === "text" && !file.name.toLowerCase().endsWith(".txt")) {
-    return "Only .txt text files are supported.";
-  }
+  const kind = kindFromMime ?? kindFromFilename;
+  const limit = kind
+    ? getClientMaxUploadBytes(kind)
+    : getClientFallbackMaxUploadBytes();
 
-  if (!kind) {
-    // Unknown (empty) MIME type: let the server validate the bytes.
-    const fallbackLimit = Math.max(
-      DEFAULT_MAX_IMAGE_UPLOAD_BYTES,
-      DEFAULT_MAX_AUDIO_UPLOAD_BYTES,
-      DEFAULT_MAX_PDF_UPLOAD_BYTES
-    );
-
-    return file.size > fallbackLimit
-      ? `File must be ${formatMegabytes(fallbackLimit)} or smaller.`
-      : null;
-  }
-
-  const limit = getClientMaxUploadBytes(kind);
   if (file.size > limit) {
-    const label =
-      kind === "audio"
-        ? "Audio"
-        : kind === "pdf"
-        ? "PDF"
-        : kind === "text"
-        ? "Text"
-        : "Image";
+    const label = kind ? kindLabel(kind) : "File";
     return `${label} must be ${formatMegabytes(limit)} or smaller.`;
   }
 

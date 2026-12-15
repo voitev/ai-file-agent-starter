@@ -1,3 +1,4 @@
+import { TEXT_FILE_EXTENSION_MIME_TYPES } from "../constants";
 import { getAttachmentKindFromMime } from "../mime";
 import type {
   AttachmentKind,
@@ -18,7 +19,7 @@ export interface ValidatedAttachment {
 }
 
 const UNSUPPORTED_FILE_MESSAGE =
-  "Only JPEG, PNG, and WebP images, WebM, OGG, or MP4 audio, PDF documents, and plain text (.txt) files are supported.";
+  "Only JPEG, PNG, WebP, GIF, and AVIF images, WebM, OGG, MP4, MP3, and WAV audio, PDF documents, and text-like files (.txt, .md, .csv, .json) are supported.";
 
 export function detectImageMimeType(
   data: Uint8Array
@@ -58,6 +59,34 @@ export function detectImageMimeType(
     data[11] === 0x50
   ) {
     return "image/webp";
+  }
+
+  // "GIF87a" or "GIF89a".
+  if (
+    data.length >= 6 &&
+    data[0] === 0x47 &&
+    data[1] === 0x49 &&
+    data[2] === 0x46 &&
+    data[3] === 0x38 &&
+    (data[4] === 0x37 || data[4] === 0x39) &&
+    data[5] === 0x61
+  ) {
+    return "image/gif";
+  }
+
+  // ISO base media file format with an AVIF brand. This has to be checked
+  // before the audio detector, which accepts any `ftyp` box as audio/mp4.
+  if (
+    data.length >= 12 &&
+    data[4] === 0x66 &&
+    data[5] === 0x74 &&
+    data[6] === 0x79 &&
+    data[7] === 0x70
+  ) {
+    const brand = String.fromCharCode(data[8], data[9], data[10], data[11]);
+    if (brand === "avif" || brand === "avis") {
+      return "image/avif";
+    }
   }
 
   return null;
@@ -100,7 +129,53 @@ export function detectAudioMimeType(
     return "audio/mp4";
   }
 
+  // RIFF/WAVE container.
+  if (
+    data.length >= 12 &&
+    data[0] === 0x52 &&
+    data[1] === 0x49 &&
+    data[2] === 0x46 &&
+    data[3] === 0x46 &&
+    data[8] === 0x57 &&
+    data[9] === 0x41 &&
+    data[10] === 0x56 &&
+    data[11] === 0x45
+  ) {
+    return "audio/wav";
+  }
+
+  if (isMp3Header(data)) {
+    return "audio/mpeg";
+  }
+
   return null;
+}
+
+/**
+ * MP3 detection: an ID3v2 tag, or an MPEG audio frame header. The frame sync
+ * alone is too weak, so the version, layer, and bitrate fields are checked too.
+ */
+function isMp3Header(data: Uint8Array): boolean {
+  if (
+    data.length >= 10 &&
+    data[0] === 0x49 &&
+    data[1] === 0x44 &&
+    data[2] === 0x33
+  ) {
+    return true;
+  }
+
+  if (data.length < 4 || data[0] !== 0xff || (data[1] & 0xe0) !== 0xe0) {
+    return false;
+  }
+
+  const version = (data[1] >> 3) & 0x03;
+  const layer = (data[1] >> 1) & 0x03;
+  const bitrate = (data[2] >> 4) & 0x0f;
+
+  return (
+    version !== 0x01 && layer !== 0x00 && bitrate !== 0x00 && bitrate !== 0x0f
+  );
 }
 
 export function detectPdfMimeType(
@@ -132,15 +207,23 @@ export function detectAttachmentMimeType(
 }
 
 /**
- * Plain text has no magic bytes. The extension and UTF-8 validity are the only
- * signals available, so a `.txt` file is accepted only when its bytes are valid
- * UTF-8 and contain no NUL characters (a common binary marker).
+ * Text-like files have no magic bytes. The extension and UTF-8 validity are the
+ * only signals available, so a `.txt`, `.md`, `.csv`, or `.json` file is
+ * accepted only when its bytes are valid UTF-8 and contain no NUL characters
+ * (a common binary marker). The MIME type is chosen by the extension.
  */
 export function detectTextMimeType(
   data: Uint8Array,
   filename: string
 ): SupportedTextMimeType | null {
-  if (!filename.toLowerCase().endsWith(".txt")) {
+  const lower = filename.toLowerCase();
+  const dot = lower.lastIndexOf(".");
+  if (dot <= 0 || dot === lower.length - 1) {
+    return null;
+  }
+
+  const mimeType = TEXT_FILE_EXTENSION_MIME_TYPES[lower.slice(dot)];
+  if (!mimeType) {
     return null;
   }
 
@@ -154,18 +237,25 @@ export function detectTextMimeType(
     return null;
   }
 
-  return "text/plain";
+  return mimeType;
 }
 
 const MIME_EXTENSIONS: Record<SupportedAttachmentMimeType, string> = {
   "image/jpeg": "jpg",
   "image/png": "png",
   "image/webp": "webp",
+  "image/gif": "gif",
+  "image/avif": "avif",
   "audio/webm": "webm",
   "audio/ogg": "ogg",
   "audio/mp4": "m4a",
+  "audio/mpeg": "mp3",
+  "audio/wav": "wav",
   "application/pdf": "pdf",
   "text/plain": "txt",
+  "text/markdown": "md",
+  "text/csv": "csv",
+  "application/json": "json",
 };
 
 export function sanitizeFilename(
@@ -240,14 +330,14 @@ export async function validateAttachmentFile(
     );
   }
 
-  const kind: AttachmentKind =
-    mimeType === "application/pdf"
-      ? "pdf"
-      : mimeType === "text/plain"
-      ? "text"
-      : mimeType.startsWith("audio/")
-      ? "audio"
-      : "image";
+  const kind = getAttachmentKindFromMime(mimeType);
+  if (!kind) {
+    throw new UploadValidationError(
+      "UNSUPPORTED_FILE_TYPE",
+      UNSUPPORTED_FILE_MESSAGE
+    );
+  }
+
   const limit = maxBytesByKind[kind];
 
   if (data.byteLength > limit) {

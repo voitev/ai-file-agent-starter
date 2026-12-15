@@ -1,0 +1,8 @@
+packages:
+  - "examples/*"
+
+allowBuilds:
+  "@parcel/watcher": false
+  esbuild: true
+  sharp: false
+  unrs-resolver: false

@@ -1,0 +1,9 @@
+# Dependencies
+node_modules
+
+# Local env
+.env
+.env.local
+
+# LangGraph API
+.langgraph_api

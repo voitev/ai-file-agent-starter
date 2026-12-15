@@ -1,0 +1,58 @@
+name: Bug report
+description: Report a reproducible problem in the UI or the demo backend.
+title: "[bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a problem. Do not paste API keys, tokens, personal data,
+        or private deployment URLs.
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      description: OS, Node.js version, pnpm version, and browser.
+      placeholder: Windows 11, Node 20.19, pnpm 12.23, Chrome 130
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Include the smallest set of steps that triggers the problem.
+      placeholder: |
+        1. Run pnpm demo:dev
+        2. Run pnpm dev
+        3. Send ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behavior
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant logs or screenshots
+      description: Redact API keys, tokens, personal data, and local paths.
+      render: shell
+    validations:
+      required: false
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checklist
+      options:
+        - label: I removed secrets and personal data from logs and screenshots.
+          required: true
+        - label: I searched existing issues before opening this one.
+          required: true

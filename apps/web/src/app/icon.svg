@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Deep Agents Chat Starter">
+  <rect width="64" height="64" rx="14" fill="#1c3c3c" />
+  <path d="M17 21h30v18H31l-9 8v-8h-5z" fill="#ffffff" />
+  <circle cx="25" cy="30" r="2.5" fill="#1c3c3c" />
+  <circle cx="32" cy="30" r="2.5" fill="#1c3c3c" />
+  <circle cx="39" cy="30" r="2.5" fill="#1c3c3c" />
+</svg>

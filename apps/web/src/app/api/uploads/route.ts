@@ -1,0 +1,98 @@
+import { getMaxUploadBytes } from "@/lib/uploads/server/config";
+import { UploadValidationError } from "@/lib/uploads/server/errors";
+import { toErrorResponse } from "@/lib/uploads/server/http";
+import { getFileStorage } from "@/lib/uploads/server";
+import { validateAttachmentFile } from "@/lib/uploads/server/validation";
+import { getAttachmentKindFromMime } from "@/lib/uploads/mime";
+import type {
+  AttachmentKind,
+  ChatAttachment,
+  StoredFile,
+} from "@/lib/uploads/types";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+const MAX_MULTIPART_OVERHEAD = 1024 * 1024;
+
+function toAttachment(stored: StoredFile): ChatAttachment {
+  return {
+    id: stored.id,
+    kind: getAttachmentKindFromMime(stored.mimeType) ?? "image",
+    filename: stored.filename,
+    mimeType: stored.mimeType,
+    size: stored.size,
+    url: `/api/files/${stored.id}`,
+    createdAt: stored.createdAt,
+  };
+}
+
+function formatMegabytes(bytes: number): string {
+  const megabytes = bytes / (1024 * 1024);
+  return `${Number.isInteger(megabytes) ? megabytes : megabytes.toFixed(1)} MB`;
+}
+
+/**
+ * Local-development upload endpoint. It has no authentication or rate limiting;
+ * do not expose it as-is in a public deployment.
+ */
+export async function POST(request: Request): Promise<Response> {
+  try {
+    const maxBytesByKind: Record<AttachmentKind, number> = {
+      image: getMaxUploadBytes("image"),
+      audio: getMaxUploadBytes("audio"),
+      pdf: getMaxUploadBytes("pdf"),
+      text: getMaxUploadBytes("text"),
+    };
+    const hardLimit = Math.max(
+      maxBytesByKind.image,
+      maxBytesByKind.audio,
+      maxBytesByKind.pdf,
+      maxBytesByKind.text
+    );
+    const contentLength = Number(request.headers.get("content-length") ?? 0);
+
+    if (
+      Number.isFinite(contentLength) &&
+      contentLength > hardLimit + MAX_MULTIPART_OVERHEAD
+    ) {
+      throw new UploadValidationError(
+        "FILE_TOO_LARGE",
+        `File must be ${formatMegabytes(hardLimit)} or smaller.`
+      );
+    }
+
+    const contentType = request.headers.get("content-type") ?? "";
+    if (!contentType.toLowerCase().includes("multipart/form-data")) {
+      throw new UploadValidationError(
+        "INVALID_REQUEST",
+        "Expected multipart/form-data."
+      );
+    }
+
+    let formData: FormData;
+    try {
+      formData = await request.formData();
+    } catch {
+      throw new UploadValidationError(
+        "INVALID_FILE",
+        "Unable to read the uploaded file."
+      );
+    }
+
+    const file = formData.get("file");
+    if (!(file instanceof File)) {
+      throw new UploadValidationError(
+        "INVALID_FILE",
+        'The multipart field "file" is required.'
+      );
+    }
+
+    const validated = await validateAttachmentFile(file, maxBytesByKind);
+    const stored = await getFileStorage().save(validated);
+
+    return Response.json({ attachment: toAttachment(stored) }, { status: 201 });
+  } catch (error) {
+    return toErrorResponse(error);
+  }
+}

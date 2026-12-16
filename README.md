@@ -216,6 +216,8 @@ Details and the manual upstream sync procedure:
 
 - [Demo scenarios](docs/demo-scenarios.md)
 - [Roadmap and extensions](docs/roadmap.md)
+- [Starter TODO: model config and run telemetry](docs/starter-todo-model-config-and-run-telemetry.md)
+- [Model Lab idea](docs/model-lab-idea.md)
 - [Upstream sync and topology](docs/upstream-sync.md)
 - [Web app docs](apps/web/docs/getting-started.md) — configuration, file handling, backend contract
 - [Agent README](apps/agent/README.md) — tools, ports and composition roots

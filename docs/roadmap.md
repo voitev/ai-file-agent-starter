@@ -45,6 +45,15 @@ the context of the stage plan.
 | Agent | Domain sub-agents, a HITL tool that confirms before reading large files, structured outputs |
 | Quality | Playwright E2E for the demo scenarios; upload tests in CI for both apps |
 
+## Follow-up designs (not started)
+
+- [Starter TODO: model/provider configuration and run telemetry](starter-todo-model-config-and-run-telemetry.md) —
+  allowlisted model/provider registry, per-run model selection and a
+  versioned per-run log (steps, tool calls, tokens, latency, errors).
+- [Model Lab — idea and architecture](model-lab-idea.md) — separate module
+  consuming the starter's model registry and run logs to store traces, view
+  them and compare branches/models.
+
 ## Not planned, by decision
 
 - Merging upstream `langchain-ai/deep-agents-ui` history. Updates are

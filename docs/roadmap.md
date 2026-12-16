@@ -1,9 +1,9 @@
 # Roadmap and known limitations
 
 What the demo profile deliberately does not do, and where those gaps are
-planned to close. This is the single roadmap for the starter; the plan
-in `plans/ai-file-agent-starter-plan.md` §6 records the same matrix in
-the context of the stage plan.
+planned to close. This is the single roadmap for the starter; the archived
+plan in `plans/archive/ai-file-agent-starter-plan.md` §6 records the same
+matrix in the context of the completed stage plan.
 
 ## Known limitations of the demo profile
 

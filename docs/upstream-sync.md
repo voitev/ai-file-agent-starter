@@ -28,12 +28,13 @@ Recorded at skeleton creation (stage 1):
   (`/PUBLISHING.release-starter.md`) was **not** carried over: publishing
   notes are not used in the starter.
 - `apps/agent/plans/ai-file-agent-starter-plan.md` removed (stage 1.5,
-  plan relocation): the canonical starter plan now lives at this monorepo
-  root in `plans/ai-file-agent-starter-plan.md`, outside both subtree
+  plan relocation): the completed starter plan lived at this monorepo root
+  in `plans/` and was archived after `v0.1.0` at
+  `plans/archive/ai-file-agent-starter-plan.md`, outside both subtree
   prefixes, so it is not exported to either showcase. The stale copy that
-  arrived with the `apps/agent` seed import is deleted here and will be
-  removed from `voitev/deep-agent-server` by the stage-8 export. The
-  backend showcase keeps a stub pointing at the canonical plan.
+  arrived with the `apps/agent` seed import was removed from
+  `voitev/deep-agent-server` by the stage-8 export. The backend showcase
+  keeps a stub pointing at the archived plan.
 
 - `DESIGN.md` added at the app root (stage 1.5): records the existing
   shadcn/slate design tokens for design reviews. No visual redesign.
@@ -117,12 +118,15 @@ Recorded at skeleton creation (stage 1):
 
 - Release packaging (stage 8, 2026-12-16): the backend plan stub is kept at
   `apps/agent/plans/ai-file-agent-starter-plan.md` so the public export still
-  points readers to the canonical plan in this monorepo. Both app READMEs link
-  to `ai-file-agent-starter` and state that development happens here; the agent
-  README and `.env.example` no longer point at paths that only exist inside the
-  monorepo. The remaining `pnpm demo:dev` placeholder in
+  points readers to the completed plan, now archived at
+  `plans/archive/ai-file-agent-starter-plan.md` in this monorepo. Both app
+  READMEs link to `ai-file-agent-starter` and state that development happens
+  here; the agent README and `.env.example` no longer point at paths that only
+  exist inside the monorepo. The remaining `pnpm demo:dev` placeholder in
   `apps/web/.github/ISSUE_TEMPLATE/bug_report.yml` was replaced with the
-  reference-agent startup step.
+  reference-agent startup step. `v0.1.0` was published from the stage-8
+  exports; Dependabot PRs opened in the starter were closed and their branches
+  removed after the release.
 
 Later divergences (deploy docs at stage 7) are demo features developed here and
 exported at release time; they are documented in the stage docs as they land.
@@ -170,3 +174,8 @@ Never use `--allow-unrelated-histories` to fake a merge with upstream.
   decision.
 - `apps/agent` → `voitev/deep-agent-server`: same procedure with
   `--prefix=apps/agent`.
+
+At `v0.1.0` the backend `master` was force-updated on GitHub with explicit
+owner approval because two docs-only commits had landed in the showcase after
+the seed import (`3d75627` → `12dd628`). Prefer fast-forward exports next time;
+force push only by explicit owner decision.

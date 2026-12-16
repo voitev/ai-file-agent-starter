@@ -10,19 +10,19 @@ for development. The public `voitev/deep-agents-ui` and
 ```text
 apps/web    Next.js 16 / React 19 chat UI (pnpm) — uploads, storage, chat client
 apps/agent  LangGraph agent with fetch_* file tools (npm)
-plans/      Canonical development plan: plans/ai-file-agent-starter-plan.md
-docs/       upstream sync, file handling, demo materials
+plans/      archived completed plan: plans/archive/ai-file-agent-starter-plan.md
+docs/       roadmap, follow-up docs, upstream sync, demo materials
 .agents/skills/  Project OpenCode skills for web work (stage 1.5, see below)
 ```
 
-- **Run OpenCode from this root.** Root skills, `opencode.jsonc` and the
-  canonical plan are picked up from here, not from `apps/web` or
-  `apps/agent`.
-- The canonical plan is `plans/ai-file-agent-starter-plan.md` in this
-  repository. Work stage by stage (0 → 1.5 → 2 → … → 8); the current
-  stage and its entry checklist live in §4/§9 of that plan. There is only
-  a stub in the backend repository — do not look for the plan there, and
-  do not read the removed copy that used to sit in `apps/agent/plans/`.
+- **Run OpenCode from this root.** Root skills and `opencode.jsonc` are
+  picked up from here, not from `apps/web` or `apps/agent`.
+- The starter `v0.1.0` development plan is complete and archived at
+  `plans/archive/ai-file-agent-starter-plan.md` (historical reference, not
+  an active checklist). New work follows `docs/roadmap.md` and
+  `docs/starter-todo-model-config-and-run-telemetry.md`. There is only a
+  stub in the backend repository — do not look for the plan there, and do
+  not read the removed copy that used to sit in `apps/agent/plans/`.
 - Nested instructions still apply inside each app:
   `apps/web/AGENTS.md` (frontend, HITL contract) and
   `apps/agent/AGENTS.md` (agent backend, tools, file handling). The HITL
@@ -94,6 +94,6 @@ separate owner decision.
 ## Verification
 
 Before reporting any change: `npm run verify` from this root (web
-format/lint/typecheck/build + agent typecheck/tests), plus the stage
-criteria from the canonical plan. Do not claim a command passed unless
-it actually ran.
+format/lint/typecheck/build + agent typecheck/tests), plus the acceptance
+criteria of the relevant roadmap or follow-up task. Do not claim a command
+passed unless it actually ran.

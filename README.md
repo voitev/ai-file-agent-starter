@@ -15,7 +15,7 @@ apps/web    Next.js 16 / React 19 chat UI (pnpm)
             login, uploads, attachment storage (local or Vercel Blob), chat client
 apps/agent  LangGraph / DeepAgents agent (npm)
             fetch_image, fetch_audio, fetch_pdf, fetch_docx, fetch_text
-plans/      canonical development plan (stage-by-stage)
+plans/      archived completed plan (see plans/archive/); active roadmap in docs/
 docs/       demo scenarios, roadmap, repository topology and upstream sync
 .agents/    project OpenCode skills for web work
 ```
@@ -229,7 +229,7 @@ Enterprise plan (the free Developer plan does not include it); check the
 current pricing and quotas before choosing this route. The deploy
 checklist, required environment variables per platform and the live
 smoke test live in
-[plans/ai-file-agent-starter-plan.md](plans/ai-file-agent-starter-plan.md) §4, stage 7.
+[plans/archive/ai-file-agent-starter-plan.md](plans/archive/ai-file-agent-starter-plan.md) §4, stage 7.
 Do not invent quota numbers: record what the dashboards show.
 
 ## Repository topology

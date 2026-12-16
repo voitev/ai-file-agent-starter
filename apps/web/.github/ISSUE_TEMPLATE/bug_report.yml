@@ -1,5 +1,5 @@
 name: Bug report
-description: Report a reproducible problem in the UI or the demo backend.
+description: Report a reproducible problem in the UI.
 title: "[bug]: "
 labels: ["bug"]
 body:
@@ -22,7 +22,7 @@ body:
       label: Steps to reproduce
       description: Include the smallest set of steps that triggers the problem.
       placeholder: |
-        1. Run pnpm demo:dev
+        1. Start the agent (see README)
         2. Run pnpm dev
         3. Send ...
     validations:

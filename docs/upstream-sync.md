@@ -115,6 +115,15 @@ Recorded at skeleton creation (stage 1):
   Both are development-scoped changes; the CORS list now also contains
   `http://127.0.0.1:3000`.
 
+- Release packaging (stage 8, 2026-12-16): the backend plan stub is kept at
+  `apps/agent/plans/ai-file-agent-starter-plan.md` so the public export still
+  points readers to the canonical plan in this monorepo. Both app READMEs link
+  to `ai-file-agent-starter` and state that development happens here; the agent
+  README and `.env.example` no longer point at paths that only exist inside the
+  monorepo. The remaining `pnpm demo:dev` placeholder in
+  `apps/web/.github/ISSUE_TEMPLATE/bug_report.yml` was replaced with the
+  reference-agent startup step.
+
 Later divergences (deploy docs at stage 7) are demo features developed here and
 exported at release time; they are documented in the stage docs as they land.
 

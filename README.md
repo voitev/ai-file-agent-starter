@@ -55,7 +55,14 @@ Key properties:
 
 ## Quickstart (local)
 
-### 1. Agent configuration
+### 1. Install dependencies
+
+```bash
+npm --prefix apps/agent ci
+pnpm --dir apps/web install --frozen-lockfile
+```
+
+### 2. Agent configuration
 
 ```bash
 cp apps/agent/.env.example apps/agent/.env
@@ -68,26 +75,39 @@ Fill in `apps/agent/.env`:
 | `OPENROUTER_API_KEY` | yes | Chat, vision and transcription models |
 | `FETCH_FILE_ALLOWED_ORIGINS` | for attachments | Chat app origins, e.g. `http://127.0.0.1:3000` |
 | `AGENT_FILE_SERVICE_TOKEN` | for attachments | Must equal the value in `apps/web/.env.local` |
-| `VISION_MODEL` | for images | Vision model id (no code default) |
-| `AUDIO_TRANSCRIPTION_MODEL` | for audio | Transcription model id (no code default) |
+| `VISION_MODEL` | for images | Any vision-capable model id from OpenRouter (no code default) |
+| `AUDIO_TRANSCRIPTION_MODEL` | for audio | Transcription model id (no code default), e.g. `qwen/qwen3-asr-1.7b` |
 | `AGENT_MODEL` | no | Chat model; defaults to `deepseek/deepseek-v4.1-flash-1017` |
 
-### 2. Web configuration
+### 3. Web configuration
 
 ```bash
 cp apps/web/.env.example apps/web/.env.local
 ```
 
-Generate the three server-side secrets (never commit them):
+Generate the server-side secrets from `apps/web` (where `bcryptjs` is
+installed; never commit them). `AGENT_FILE_SERVICE_TOKEN` must be the same
+value in `apps/web/.env.local` and `apps/agent/.env`:
 
 ```bash
-# Shared demo password, as a bcrypt hash. In .env files escape $ as \$;
-# in a Vercel project setting either form works.
+cd apps/web
+
+# Shared demo password, as a bcrypt hash -> DEMO_PASSWORD_HASH.
+# In .env files escape $ as \$; in a Vercel project setting either form works.
 node -e "require('bcryptjs').hash(process.argv[1], 10).then(h => console.log(h.replace(/\$/g, '\\$')))" 'your-demo-password'
 
-# Session signing key (HS256, 32+ characters).
+# Session signing key (HS256, 32+ characters) -> AUTH_SECRET.
 node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
+
+# Shared agent service token -> AGENT_FILE_SERVICE_TOKEN in both env files.
+node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"
+
+cd ../..
 ```
+
+The copied `apps/web/.env.example` already points the UI at the local
+agent: `NEXT_PUBLIC_LANGGRAPH_API_URL=http://127.0.0.1:2024` and
+`NEXT_PUBLIC_LANGGRAPH_ASSISTANT_ID=agent`.
 
 Then set in `apps/web/.env.local`:
 
@@ -104,13 +124,6 @@ Then set in `apps/web/.env.local`:
 Auth is fail-closed: if `ALLOWED_EMAILS`, `DEMO_PASSWORD_HASH` or
 `AUTH_SECRET` is missing, nobody can sign in and `/api/auth/login`
 returns `CONFIG_ERROR`. There is no development bypass.
-
-### 3. Install dependencies
-
-```bash
-npm --prefix apps/agent ci
-pnpm --dir apps/web install --frozen-lockfile
-```
 
 ### 4. Run both processes
 
@@ -140,6 +153,10 @@ the UI shows "Could not load assistant metadata ... Failed to fetch".
 Root shortcuts: `npm run dev:web`, `npm run dev:agent`, `npm run verify`
 (web format/lint/typecheck/tests/build + agent typecheck and tests).
 
+To run the file acceptance scenarios without your own files, generate the
+demo fixtures with `node scripts/make-demo-fixtures.mjs` and follow
+[docs/demo-scenarios.md](docs/demo-scenarios.md).
+
 ## Supported attachments
 
 | Kind | MIME types | Default limit | Tool |
@@ -165,17 +182,22 @@ Walkthrough of all six demo scenarios: [docs/demo-scenarios.md](docs/demo-scenar
 
 ## Cost of the demo profile
 
-| Component | Free tier | Caveat |
+The supported demo profile is local (this quickstart): local web + local
+LangGraph dev + local file storage, with no hosting bill. Model tokens are
+always billed by OpenRouter.
+
+| Component | Cost | Caveat |
 | --- | --- | --- |
-| Vercel Hobby (web) | Included | Serverless request body limit caps uploads; direct-to-Blob upload is roadmap |
-| Vercel Blob | Included quota | Storage stops when the quota is exhausted; no cleanup job yet |
-| LangSmith Agent Server | Free developer tier | Run quotas can change; verify current limits before a public demo |
+| Local web + agent (dev profile) | $0 infrastructure | Node.js 24 on your machine; OpenRouter tokens still apply |
+| Vercel Hobby (optional deploy) | Included | Serverless request body limit caps uploads; direct-to-Blob upload is roadmap |
+| Vercel Blob (optional deploy) | Included quota | Storage stops when the quota is exhausted; no cleanup job yet |
+| LangSmith Agent Server (optional deploy) | Paid plan required | LangSmith Cloud Agent Server requires Plus or above (at the time of writing $39/seat/month, including one small serverless Agent Server); the free Developer plan does not include Agent Server hosting. Verify current pricing before paying |
 | OpenRouter | Pay per token | Not free; keep a low budget key and a short-lived demo window |
 
-Total infrastructure cost can stay at 0 ₽/month within the free tiers
-above, but model tokens are always billed by OpenRouter, and free-tier
-quotas must be re-checked at deploy time (stage 7 of the plan records
-the numbers actually seen).
+A public stand is not deployed by default (see Deployment); there is no
+0 ₽/month public-stand claim. Local infrastructure is free; optional
+hosting costs depend on the chosen platforms and must be re-checked at
+deploy time.
 
 ## Known limitations of the demo profile
 
@@ -194,10 +216,19 @@ Full list: [docs/roadmap.md](docs/roadmap.md).
 
 ## Deployment
 
-Live deployment (LangSmith Agent Server for the agent, Vercel for the
-web app) is stage 7 of the plan and is not automated by this repository.
-The deploy checklist, required environment variables per platform and
-the live smoke test live in
+**Public stand status: not deployed.** This repository is verified and
+shown in the local profile (the quickstart above plus
+[docs/demo-scenarios.md](docs/demo-scenarios.md)); no public demo URL is
+provided, and a live deployment is not required to use the starter.
+
+Deploying is optional and is deferred in the development plan (stage 7,
+kept as an instruction for a separate decision). The planned topology is
+LangSmith Agent Server for the agent and Vercel for the web app. On
+LangSmith Cloud, Agent Server hosting currently requires a Plus or
+Enterprise plan (the free Developer plan does not include it); check the
+current pricing and quotas before choosing this route. The deploy
+checklist, required environment variables per platform and the live
+smoke test live in
 [plans/ai-file-agent-starter-plan.md](plans/ai-file-agent-starter-plan.md) §4, stage 7.
 Do not invent quota numbers: record what the dashboards show.
 

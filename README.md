@@ -75,7 +75,7 @@ Fill in `apps/agent/.env`:
 | `OPENROUTER_API_KEY` | yes | Chat, vision and transcription models |
 | `FETCH_FILE_ALLOWED_ORIGINS` | for attachments | Chat app origins, e.g. `http://127.0.0.1:3000` |
 | `AGENT_FILE_SERVICE_TOKEN` | for attachments | Must equal the value in `apps/web/.env.local` |
-| `VISION_MODEL` | for images | Any vision-capable model id from OpenRouter (no code default) |
+| `VISION_MODEL` | for images | Any vision-capable model id from OpenRouter (no code default), e.g. `deepseek/deepseek-v4.1-flash-1017` |
 | `AUDIO_TRANSCRIPTION_MODEL` | for audio | Transcription model id (no code default), e.g. `qwen/qwen3-asr-1.7b` |
 | `AGENT_MODEL` | no | Chat model; defaults to `deepseek/deepseek-v4.1-flash-1017` |
 

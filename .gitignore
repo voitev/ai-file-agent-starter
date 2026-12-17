@@ -6,3 +6,7 @@ node_modules/
 
 # Operator-local telemetry/attachment data
 .data/
+
+# Local archived plans (not tracked)
+/plans/
+/apps/agent/plans/

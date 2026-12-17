@@ -10,19 +10,16 @@ for development. The public `voitev/deep-agents-ui` and
 ```text
 apps/web    Next.js 16 / React 19 chat UI (pnpm) — uploads, storage, chat client
 apps/agent  LangGraph agent with fetch_* file tools (npm)
-plans/      archived completed plan: plans/archive/ai-file-agent-starter-plan.md
 docs/       roadmap, follow-up docs, upstream sync, demo materials
 .agents/skills/  Project OpenCode skills for web work (stage 1.5, see below)
 ```
 
 - **Run OpenCode from this root.** Root skills and `opencode.jsonc` are
   picked up from here, not from `apps/web` or `apps/agent`.
-- The starter `v0.1.0` development plan is complete and archived at
-  `plans/archive/ai-file-agent-starter-plan.md` (historical reference, not
-  an active checklist). New work follows `docs/roadmap.md` and
-  `docs/starter-todo-model-config-and-run-telemetry.md`. There is only a
-  stub in the backend repository — do not look for the plan there, and do
-  not read the removed copy that used to sit in `apps/agent/plans/`.
+- Completed plans are kept locally in gitignored `plans/` folders and are
+  not tracked in this repository (historical reference, not an active
+  checklist). New work follows `docs/roadmap.md` and
+  `docs/starter-todo-model-config-and-run-telemetry.md`.
 - Nested instructions still apply inside each app:
   `apps/web/AGENTS.md` (frontend, HITL contract) and
   `apps/agent/AGENTS.md` (agent backend, tools, file handling). The HITL

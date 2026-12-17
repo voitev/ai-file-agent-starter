@@ -15,7 +15,6 @@ apps/web    Next.js 16 / React 19 chat UI (pnpm)
             login, uploads, attachment storage (local or Vercel Blob), chat client
 apps/agent  LangGraph / DeepAgents agent (npm)
             fetch_image, fetch_audio, fetch_pdf, fetch_docx, fetch_text
-plans/      archived completed plan (see plans/archive/); active roadmap in docs/
 docs/       demo scenarios, roadmap, repository topology and upstream sync
 .agents/    project OpenCode skills for web work
 ```
@@ -292,9 +291,9 @@ LangSmith Cloud, Agent Server hosting currently requires a Plus or
 Enterprise plan (the free Developer plan does not include it); check the
 current pricing and quotas before choosing this route. The deploy
 checklist, required environment variables per platform and the live
-smoke test live in
-[plans/archive/ai-file-agent-starter-plan.md](plans/archive/ai-file-agent-starter-plan.md) §4, stage 7.
-Do not invent quota numbers: record what the dashboards show.
+smoke test are kept in the local archived plan (gitignored, not tracked
+in this repository). Do not invent quota numbers: record what the
+dashboards show.
 
 ## Repository topology
 
@@ -313,7 +312,6 @@ Details and the manual upstream sync procedure:
 - [Run telemetry: how to use it](docs/run-telemetry.md)
 - [Roadmap and extensions](docs/roadmap.md)
 - [Starter TODO: model config and run telemetry](docs/starter-todo-model-config-and-run-telemetry.md)
-- [Completed model config and run telemetry plan](plans/archive/starter-model-config-and-run-telemetry-plan.md)
 - [Model Lab idea](docs/model-lab-idea.md)
 - [Upstream sync and topology](docs/upstream-sync.md)
 - [Web app docs](apps/web/docs/getting-started.md) — configuration, file handling, backend contract

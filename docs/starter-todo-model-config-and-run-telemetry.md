@@ -2,9 +2,9 @@
 
 > **Status (2026-12-17): v1 implemented — stages A, B, C and E are complete;
 > D1 (usage summary UI) and D2 (profile picker UI) are deferred to a separate
-> iteration.** The implementation and final decisions are recorded in
-> [plans/archive/starter-model-config-and-run-telemetry-plan.md](../plans/archive/starter-model-config-and-run-telemetry-plan.md);
-> the status matrix is in [roadmap.md](roadmap.md).
+> iteration.** The implementation and final decisions are recorded in the
+> local archived plan (gitignored, not tracked in this repository); the
+> status matrix is in [roadmap.md](roadmap.md).
 >
 > Shipped v1: named model profiles selected by API/context/env and persisted
 > per thread (no global mutable model state; HITL resume keeps the profile);

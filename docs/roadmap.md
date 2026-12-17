@@ -1,9 +1,7 @@
 # Roadmap and known limitations
 
 What the demo profile deliberately does not do, and where those gaps are
-planned to close. This is the single roadmap for the starter; the archived
-plan in `plans/archive/ai-file-agent-starter-plan.md` §6 records the same
-matrix in the context of the completed stage plan.
+planned to close. This is the single roadmap for the starter.
 
 ## Known limitations of the demo profile
 
@@ -105,8 +103,7 @@ approved design.
 - **Model/telemetry contract (v1 complete).** The model registry,
   per-thread profile selection and run telemetry are implemented in
   `apps/agent` (A+B+C+E; see the
-  [completed plan](../plans/archive/starter-model-config-and-run-telemetry-plan.md)
-  and [telemetry usage guide](run-telemetry.md)) and kept
+  [telemetry usage guide](run-telemetry.md)) and kept
   transport-independent; hosting work builds on them without changing
   their contracts.
 
@@ -116,7 +113,6 @@ provider, database product, repository layout, auth token format.
 ## Follow-up designs
 
 - **Model/provider configuration and run telemetry — v1 complete (A+B+C+E);**
-  [completed plan](../plans/archive/starter-model-config-and-run-telemetry-plan.md),
   [requirements and status](starter-todo-model-config-and-run-telemetry.md).
   Deferred to the next iteration: D1 compact usage summary under a chat
   message, D2 profile picker UI and public profile allowlist route.

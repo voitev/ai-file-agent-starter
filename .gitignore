@@ -3,3 +3,6 @@
 
 # Local tooling artefacts
 node_modules/
+
+# Operator-local telemetry/attachment data
+.data/

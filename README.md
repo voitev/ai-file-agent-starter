@@ -80,6 +80,35 @@ Fill in `apps/agent/.env`:
 | `AGENT_MODEL` | no | Chat model; defaults to `deepseek/deepseek-v4.1-flash-1017` |
 | `AGENT_MODEL_PROFILE` | no | Named model profile from registry (e.g. `example`); falls back to `default` profile built from per-role env vars |
 
+#### Model profiles
+
+The agent resolves models through a registry with named profiles:
+
+- `default` — built from `AGENT_MODEL`, `STRUCTURED_MODEL`, `VISION_MODEL` and
+  `AUDIO_TRANSCRIPTION_MODEL` (same fallbacks as before).
+- `example` — a named profile covering `agent`, `structured`, `vision` and
+  `transcription` roles with fixed model ids.
+
+Selection precedence for a new thread: explicit `requestedProfile` in the
+run request → `AGENT_MODEL_PROFILE` env → `default`. The selected profile is
+stored in the thread checkpoint and is used for the chat model and for the
+`fetch_image` / `fetch_audio` tools. A different profile in an existing thread
+is rejected; start a new thread instead.
+
+There is no profile picker in the web UI (v1). API clients using the LangGraph
+SDK pass the profile on the first run, preferably via `context` (the
+`config.configurable` fallback is also accepted):
+
+```ts
+await client.runs.stream(threadId, "agent", {
+  input: { messages: [{ role: "user", content: "Hello" }] },
+  context: { requestedProfile: "example" },
+});
+```
+
+On a subsequent run or resume, omit it or pass the same id; the persisted
+thread profile wins.
+
 ### 3. Web configuration
 
 ```bash

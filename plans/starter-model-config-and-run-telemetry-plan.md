@@ -1,6 +1,6 @@
 # План: конфигурация моделей/провайдеров и телеметрия прогонов
 
-> **Статус: этап 0 (preflight и спайк B1) завершён 2026-12-16; этап A завершён (A1–A6); этап B: B1–B3 выполнены (2026-12-16); B4–B5, C–E не начаты.**
+> **Статус: этап 0 (preflight и спайк B1) завершён 2026-12-16; этап A завершён (A1–A6); этап B: B1–B5 выполнены (2026-12-16); C–E не начаты.**
 > Источники требований: [`docs/starter-todo-model-config-and-run-telemetry.md`](../docs/starter-todo-model-config-and-run-telemetry.md),
 > [`docs/model-lab-idea.md`](../docs/model-lab-idea.md),
 > [`docs/roadmap.md`](../docs/roadmap.md).
@@ -119,11 +119,11 @@
 - [x] **A2.1** Реализовать разрешение `default`-профиля из env с сохранением текущего поведения: `AGENT_MODEL` (fallback `deepseek/deepseek-v4.1-flash-1017`, `temperature: 0`, `provider.sort = "price"`), `STRUCTURED_MODEL` (fallback `openai/gpt-oss-20b`), `VISION_MODEL` (без дефолта, ленивая ошибка), `AUDIO_TRANSCRIPTION_MODEL` (без дефолта, ленивая ошибка).
 - [x] **A2.2** Зафиксировать и задокументировать precedence: явно выбранный профиль → env для `default` → code fallback. Новый env для выбора профиля по умолчанию (предлагается `AGENT_MODEL_PROFILE`) — задокументировать.
 - [x] **A2.3** Тесты матрицы precedence: env-only; env + named profile; неполный env; пустые/пробельные значения; ленивые ошибки vision/transcription.
-- [ ] **A3.1** Ввести порты провайдера: построение chat/vision/structured модели и transcriber из записи реестра + учётных данных; адаптер OpenRouter (`ChatOpenRouter` kwargs, STT HTTP) вынести за порт.
-- [ ] **A3.2** Composition root: сборка моделей/транскрибера под выбранный профиль; `fetch_audio.ts`/`fetch_image.ts` перестают импортировать конкретные адаптеры на уровне модуля; портативные `fetch_audio.tool.ts`/`fetch_image.tool.ts` не читают env и принимают порты как сейчас.
-- [ ] **A3.3** Сохранить экспорт `structured_model`/роль `structured` для обратной совместимости (сейчас в коде не используется) — через реестр, не через отдельный синглтон.
-- [ ] **A4.1** Серверная валидация выбора: неизвестный/отключённый профиль или запись отклоняются с понятной ошибкой; проверка соответствия capability роли/инструменту.
-- [ ] **A4.2** Ленивые ошибки инструментов: профиль без `vision` → понятная ошибка `fetch_image`; без `transcription` → понятная ошибка `fetch_audio` (коды ошибок не ломать).
+- [x] **A3.1** Ввести порты провайдера: построение chat/vision/structured модели и transcriber из записи реестра + учётных данных; адаптер OpenRouter (`ChatOpenRouter` kwargs, STT HTTP) вынести за порт. (`src/models/provider.ts`, `src/providers/openrouter.ts`.)
+- [x] **A3.2** Composition root: сборка моделей/транскрибера под выбранный профиль; `fetch_audio.ts`/`fetch_image.ts` перестают импортировать конкретные адаптеры на уровне модуля; портативные `fetch_audio.tool.ts`/`fetch_image.tool.ts` не читают env и принимают порты как сейчас. (Исправлено 2026-12-16: composition roots разрешают runtime по persisted `profileId` из tool runtime state, а не по env на уровне модуля.)
+- [x] **A3.3** Сохранить экспорт `structured_model`/роль `structured` для обратной совместимости (сейчас в коде не используется) — через реестр, не через отдельный синглтон. (`models.ts` оставлен как legacy-фасад через composition, в пути исполнения графа не используется.)
+- [x] **A4.1** Серверная валидация выбора: неизвестный/отключённый профиль или запись отклоняются с понятной ошибкой; проверка соответствия capability роли/инструменту. (Неизвестный persisted `profileId` даёт `ModelProfileError`, тихого fallback на `default` нет.)
+- [x] **A4.2** Ленивые ошибки инструментов: профиль без `vision` → понятная ошибка `fetch_image`; без `transcription` → понятная ошибка `fetch_audio` (коды ошибок не ломать).
 - [x] **A5.1** Секреты: ключи только из env в composition root; в реестре/логах/ошибках ключей нет.
 - [x] **A6.1** Юнит-тесты: парсинг схемы, precedence, unknown/disabled id, capabilities, сборка адаптеров без сетевых вызовов.
 - [x] **A6.2** Обновить env-таблицы в `README.md`, `apps/agent/README.md`, `apps/web/docs/configuration.md` (новые env и precedence).
@@ -142,6 +142,13 @@
 - [x] **B3.1** Зафиксировать семантику thread: профиль задаётся при создании thread/run, сохраняется; явно переданный другой профиль в существующем thread отклоняется; resume без профиля использует сохранённый; новый вопрос в thread продолжает сохранённый профиль; другой профиль = новый thread/run.
 - [x] **B3.2** В метаданных/состоянии хранить `profileId` и resolved `provider`/`model` по ролям для отладки/lab.
 
+#### Реализация B4-B5 и исправления после ревизии (2026-12-17)
+- `agent.ts` создаёт базовую модель через composition root (`loadProfileRuntime(process.env)`), а не строку `"placeholder"`: runtime-smoke показал, что `createDeepAgent` с произвольной строкой падает при первом вызове модели (`Unable to infer model provider`). `wrapModelCall` по-прежнему подменяет модель на профиль thread.
+- `composition.ts`: `createProfileRuntimeResolver` (ленивый кэш, `ModelProfileError` на неизвестный/отключённый профиль, без fallback на `default`) и `readProfileIdFromRuntime`.
+- `fetch_image.ts`/`fetch_audio.ts` разрешают vision/transcription по persisted `profileId` из tool runtime state; портативные `*.tool.ts` пробрасывают runtime в порты (`VisionModelFactory`, `Transcriber` принимают опциональный runtime).
+- Единая схема контекста в `models/agent-schema.ts` (`ModelProfileContextSchema`, `readRequestedProfile`, `validateProfileConsistency`); middleware принимает `context.requestedProfile` и fallback `config.configurable.requestedProfile`.
+- Тесты: 278 (composition resolver/readProfileId, configurable, неизвестный persisted профиль, проброс runtime в `fetch_image`/`fetch_audio`). Smoke: dev:agent + dev:web, default/`example`, follow-up, отказ смены профиля mid-thread, вложения `.md` + PNG в `example`.
+
 #### Реализация B1-B3 (2026-12-16)
 - `apps/agent/src/middleware/model-profile.ts` — middleware `createModelProfileMiddleware`:
   - `stateSchema: ModelProfileState` (persisted: `profileId`, `resolvedModels`)
@@ -152,10 +159,10 @@
 - `apps/agent/src/agent.ts` — статический экспорт `agent` с middleware, `stateSchema`, `contextSchema`
 - `apps/agent/src/agent-profile.test.ts` — 14 тестов: default/env/profile precedence, mid-thread rejection, HITL resume, parallel threads, resolvedModels persistence
 
-- [ ] **B4.1** Web v1 не меняем (пикера нет). Проверить, что `useStream`/`stream.submit` не ломаются при отсутствии выбора и что API-клиент может передать профиль через submit config/context; при необходимости — только типы/хелпер, без UI и без изменения `deep-agent-config`.
-- [ ] **B4.2** Задокументировать способ выбора профиля через API/context, env по умолчанию и отсутствие UI-пикера.
-- [ ] **B5.1** Тесты: два параллельных run с разными профилями не смешиваются; unknown/disabled профиль отклонён; resume сохраняет модель; env-only сценарий даёт прежнее поведение; повторный вызов с другим профилем в том же thread отклонён.
-- [ ] **B5.2** Runtime smoke в dev-серверах: обычный чат, вложения (`fetch_image`/`fetch_audio`/`fetch_pdf`/`fetch_text`/`fetch_docx`), HITL approve/edit; визуально поведение не изменилось.
+- [x] **B4.1** Web v1 не меняем (пикера нет). Проверить, что `useStream`/`stream.submit` не ломаются при отсутствии выбора и что API-клиент может передать профиль через submit config/context; при необходимости — только типы/хелпер, без UI и без изменения `deep-agent-config`. (Проверено по типам установленного `@langchain/langgraph-sdk` 1.17.0: `SubmitOptions` содержит `context` и `config`; web-код не менялся.)
+- [x] **B4.2** Задокументировать способ выбора профиля через API/context, env по умолчанию и отсутствие UI-пикера. (`README.md`, `apps/agent/README.md`, `apps/web/docs/configuration.md`; middleware принимает `context.requestedProfile` и fallback `config.configurable.requestedProfile`.)
+- [x] **B5.1** Тесты: два параллельных run с разными профилями не смешиваются; unknown/disabled профиль отклонён; resume сохраняет модель; env-only сценарий даёт прежнее поведение; повторный вызов с другим профилем в том же thread отклонён. (Добавлены тесты на `configurable`, неизвестный persisted профиль без fallback и проброс runtime с `profileId` в `fetch_image`/`fetch_audio`; 278 тестов.)
+- [x] **B5.2** Runtime smoke в dev-серверах: обычный чат, вложения (`fetch_image`/`fetch_audio`/`fetch_pdf`/`fetch_text`/`fetch_docx`), HITL approve/edit; визуально поведение не изменилось. (2026-12-17: `dev:agent` + `dev:web`; default-env и `context.requestedProfile: "example"` дают ответ; follow-up сохраняет `example`; смена профиля в том же thread отклонена; вложение `.md` + PNG в thread `example` прочитаны `fetch_text`/`fetch_image` и модель ответила по маркеру. HITL-тула/интеррапта в агенте нет — HITL-контракт покрыт юнит-тестом resume; UI-код не менялся.)
 
 ### C. Телеметрия прогонов
 
@@ -221,7 +228,7 @@ npm run dev:agent
 
 ## 8. Резюме для продолжения в новой сессии (2026-12-16)
 
-### ✅ Выполнено: Этап A (полностью) + B1–B3
+### ✅ Выполнено: Этап A (полностью) + Этап B (B1–B5)
 
 **A. Реестр моделей/провайдеров** (`apps/agent/src/models/`):
 - `registry.ts` — Zod-схема v1, `validateModelRegistry` (дубли, ссылки, capabilities), `ModelRegistryError`
@@ -243,15 +250,11 @@ npm run dev:agent
 - `agent.ts` — статический `agent` с middleware, `stateSchema`, `contextSchema`
 - `agent-profile.test.ts` — 14 тестов: precedence, mid-thread rejection, HITL resume, parallel threads, resolvedModels persistence
 
-### 🔄 Следующие шаги (B4–B5 → C)
+### 🔄 Следующие шаги (C → E)
 
-**B4–B5 (док и smoke):**
-- B4.1: проверить web API (`useStream`/`stream.submit` с `configurable: { requestedProfile }`)
-- B4.2: задокументировать способ выбора профиля через API/context/env (web UI пикер отложен)
-- B5.1: доп. тесты (уже покрыты в `agent-profile.test.ts` — можно отметить выполненными)
-- B5.2: runtime smoke в `dev:web`/`dev:agent` (обычный чат, вложения, HITL)
+**B4–B5 выполнены 2026-12-17:** профили выбираются через `context.requestedProfile` (fallback `config.configurable`), сохранённый профиль используют и чат, и инструменты `fetch_image`/`fetch_audio`; документация обновлена; runtime smoke пройден. `agent.ts` использует реальную базовую модель (не строку `"placeholder"`).
 
-**C. Телеметрия (новый этап):**
+**C. Телеметрия (следующий этап):**
 - `telemetry/schema.ts` — Zod-схема v1 (`RunSegmentRecord`, `RunRecord`)
 - `telemetry/collector.ts` — сбор из stream events, callbacks, tool wrappers
 - `telemetry/sinks.ts` — `RunLogSink` port, console JSON, JSONL file (opt-in)
@@ -269,6 +272,6 @@ npm run dev:agent
 ### ✅ Команды проверки
 ```bash
 npm run verify                 # полный цикл (web + agent)
-npm --prefix apps/agent test   # 271 тест (включая agent-profile.test.ts)
+npm --prefix apps/agent test   # 278 тестов (включая agent-profile.test.ts и profile-runtime.test.ts)
 npm run dev:web && npm run dev:agent  # smoke в dev-серверах
 ```

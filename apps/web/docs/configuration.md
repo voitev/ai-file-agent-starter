@@ -109,12 +109,20 @@ reads per-role model env vars (`AGENT_MODEL`, `STRUCTURED_MODEL`, `VISION_MODEL`
 
 - **Quick change:** set `AGENT_MODEL` / `STRUCTURED_MODEL` / `VISION_MODEL` /
   `AUDIO_TRANSCRIPTION_MODEL` in `apps/agent/.env` and restart `dev:agent`.
-- **Named profile:** set `AGENT_MODEL_PROFILE=example` in `apps/agent/.env` (or
-  pass it via the API/runtime config). Restart `dev:agent` to apply.
+- **Named profile:** set `AGENT_MODEL_PROFILE=example` in `apps/agent/.env`.
+  The named profile is stored on the thread at its first run, together with
+  the resolved models for all roles (including vision/transcription used by
+  attachment tools).
 - The agent uses `@langchain/openrouter`; changing the provider requires editing
   `apps/agent/src/providers/openrouter.ts`.
 
-The web UI does not yet expose a profile picker (planned for a later iteration);
+API clients (LangGraph SDK `runs.stream` / `stream.submit`) can select a
+profile for a new thread by passing `context: { requestedProfile: "example" }`
+(preferred) or `config: { configurable: { requestedProfile: "example" } }`.
+Explicit selection wins over `AGENT_MODEL_PROFILE`, which wins over `default`.
+Once a thread exists, its persisted profile is used for follow-up questions and
+for `resume`; requesting a different profile in the same thread is rejected
+and requires a new thread. The web UI does not expose a profile picker in v1;
 selection works through env/API only.
 
 ## Related docs

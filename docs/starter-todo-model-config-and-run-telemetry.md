@@ -1,7 +1,25 @@
 # Starter TODO: model/provider configuration and run telemetry
 
-Status: proposed follow-up after the starter MVP (stages 0–8); not part of
-the current demo acceptance. No implementation started.
+> **Status (2026-12-17): v1 implemented — stages A, B, C and E are complete;
+> D1 (usage summary UI) and D2 (profile picker UI) are deferred to a separate
+> iteration.** The implementation and final decisions are recorded in
+> [plans/archive/starter-model-config-and-run-telemetry-plan.md](../plans/archive/starter-model-config-and-run-telemetry-plan.md);
+> the status matrix is in [roadmap.md](roadmap.md).
+>
+> Shipped v1: named model profiles selected by API/context/env and persisted
+> per thread (no global mutable model state; HITL resume keeps the profile);
+> per-question logical runs split into segments across HITL resume with a
+> versioned telemetry contract; structured console JSON and opt-in append-only
+> JSONL sinks; `preview` default content mode with recursive secret/base64
+> redaction and explicit `full` opt-in; best-effort sinks and no content
+> duplicated in checkpoint `telemetryState`. The web UI is unchanged: there is
+> no profile picker or usage summary (D1/D2 deferred).
+>
+> The original requirements checklist below is kept as the historical
+> baseline; where it mentions optional cost or a different run/event model,
+> the completed plan and its fixed decisions take precedence (for example, v1
+> does not compute cost and uses one logical `runId` per question with
+> numbered segments).
 
 ## 1. Purpose
 
@@ -23,7 +41,11 @@ Non-goals:
 - additional providers beyond the current OpenRouter adapter (the provider
   port only prepares for them).
 
-## 2. Current state (baseline)
+## 2. Current state (historical baseline)
+
+> The text below describes the state before v1 implementation and is kept for
+> context only; see the status block at the top and the archived plan for the
+> current contracts.
 
 - `apps/agent/src/models/models.ts` creates module-level singletons from env:
   - `AGENT_MODEL` (chat, default `deepseek/deepseek-v4.1-flash-1017`, with

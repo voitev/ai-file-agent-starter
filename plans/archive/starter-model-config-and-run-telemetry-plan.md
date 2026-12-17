@@ -1,9 +1,9 @@
 # План: конфигурация моделей/провайдеров и телеметрия прогонов
 
-> **Статус: этап 0 (preflight и спайк B1) завершён 2026-12-16; этап A завершён (A1–A6); этап B: B1–B5 выполнены (2026-12-16); C–E не начаты.**
-> Источники требований: [`docs/starter-todo-model-config-and-run-telemetry.md`](../docs/starter-todo-model-config-and-run-telemetry.md),
-> [`docs/model-lab-idea.md`](../docs/model-lab-idea.md),
-> [`docs/roadmap.md`](../docs/roadmap.md).
+> **Статус: этапы 0, A, B, C и E завершены 2026-12-16/17; D1 (usage summary UI) и D2 (profile picker UI) отложены на отдельную итерацию. План перенесён в `plans/archive/`.**
+> Источники требований: [`docs/starter-todo-model-config-and-run-telemetry.md`](../../docs/starter-todo-model-config-and-run-telemetry.md),
+> [`docs/model-lab-idea.md`](../../docs/model-lab-idea.md),
+> [`docs/roadmap.md`](../../docs/roadmap.md).
 > План живёт в `plans/` корня стартера; по завершении переносится в `plans/archive/`.
 > Этапы: **A → B → C → D → E**; D (UI) в v1 отложен. A и C частично параллельны, B зависит от A.
 
@@ -166,48 +166,133 @@
 
 ### C. Телеметрия прогонов
 
-- [ ] **C1.1** Добавить `apps/agent/src/telemetry/schema.ts`: Zod-схема v1 (`RunSegmentRecord`/`RunRecord`-представление, поля из §2.1), версия, строгая валидация, сериализация; типы только из схемы.
-- [ ] **C1.2** Зафиксировать контракт HITL: один логический `runId` на пользовательский вопрос; resume — следующий `segmentId` с тем же `runId`; `interrupted`/`error`/`cancelled` — валидные частичные записи; новый вопрос в thread — новый `runId`.
-- [ ] **C1.3** События контракта: agent step, LLM call, tool call/result, transcription call, vision call, HITL interrupt/resume, error, cancellation; единые поля `type`, `at`, `durationMs`, `status`.
-- [ ] **C2.1** Сбор LLM usage/метаданных: callback metadata (`usage_metadata`, response metadata), streaming финальные чанки, vision/structured вызовы; отсутствующий usage опускается; ошибки провайдера фиксируются без падения run.
-- [ ] **C2.2** Сбор инструментов: обёртка/таймеры по tool call id, статусы/таймауты, аргументы/результаты по content mode; не ломать текущие результаты инструментов для LLM.
-- [ ] **C2.3** Сбор transcription usage на уровне адаптера/порта (сейчас `fetch_audio.tool.ts` usage теряет); модель, `seconds`, `totalTokens`, длительность.
-- [ ] **C2.4** Сбор HITL: interrupt payload (action requests), resume-решения/editedAction, ожидание между сегментами; отменённый/оборванный stream и оставшийся pending interrupt дают валидную частичную запись.
-- [ ] **C2.5** Проверить фактические формы событий/колбэков на LangGraph Dev и (если доступно) на deployed LangSmith endpoint; зафиксировать различия/фолбэки в коде и тестах-фикстурах.
-- [ ] **C3.1** Порт `RunLogSink` и реализация console JSON (структурированная строка на сегмент/итог); ошибки sink логируются и никогда не ломают/не задерживают run (best-effort).
-- [ ] **C3.2** JSONL sink: opt-in по env-пути, append-only, создание каталога, валидная строка на запись, без ротации; путь по умолчанию выключен.
-- [ ] **C3.3** Конфигурация телеметрии: env для sink/пути, `contentMode` (default `preview`), лимит превью; документировать в env-таблицах.
-- [ ] **C4.1** Политика контента `metadata`/`preview`/`full` (default `preview`): обрезка текстов, отсутствие бинарников/base64, system prompt не в preview/full? (в full допустим с редакцией), ограничение размеров.
-- [ ] **C4.2** Редакция секретов до записи: API-ключи (`sk-…`, `lsv2_…`), `Bearer`/Authorization, cookie/service-token, query-параметры с ключами; рекурсивная санитизация всех строковых полей; счётчик редакций.
-- [ ] **C4.3** Проверить, что `full` включается только явным opt-in; предупреждение в доках.
-- [ ] **C5.1** Тесты: валидация схемы; маппинг fixture-событий (success, tool error, provider error, timeout, cancelled, interrupt+resume); JSONL round-trip; частичные записи валидны; sink failure не влияет на run.
-- [ ] **C5.2** Secret-leak тесты: ключи/токены/cookie не появляются в console/JSONL ни в одном режиме.
-- [ ] **C5.3** Проверить, что телеметрия не дублирует контент в checkpoint state и не добавляет лишних вызовов провайдера.
+#### Реализация C0 (спайк телеметрии, 2026-12-17)
+
+Временный тестовый файл спайка удалён; рабочее дерево содержит только черновик `apps/agent/src/telemetry/schema.ts` (не проверен тестами, в пути исполнения не используется). Проверено на фейковой `BaseChatModel` + `MemorySaver` без сетевых вызовов:
+
+1. **Порядок хуков middleware (`createDeepAgent`):** `beforeAgent` → `beforeModel` → `wrapModelCall` (до/после) → `afterModel` → `wrapToolCall` (до/после) → следующий `beforeModel`/`wrapModelCall` → `afterAgent`. `runtime.configurable.thread_id` доступен в middleware-хуках и инструментах; `runtime.signal` доступен в `beforeAgent`.
+2. **`wrapModelCall`:** в установленном `langchain` 1.6.6 узел модели вызывает `model.invoke`; `wrapModelCall` получает финальный `AIMessage` с `usage_metadata` и `response_metadata.finish_reason` (включая `tool_calls`). `ChatOpenRouter` заполняет `usage_metadata` из `usage` (есть `input_token_details.cache_read`, `output_token_details.reasoning`); отсутствующие поля нужно опускать. Ошибка провайдера / `AbortError` перехватывается в `wrapModelCall` (cancellation даёт `AbortError`, `signal.aborted`). `streaming`-флаг нужно определять отдельно (в `C2.1`).
+3. **`wrapToolCall`:** получает `toolCall.name/id/args` и результат `ToolMessage` с `content/status`. Исключение инструмента и `GraphInterrupt` перехватываются; у `GraphInterrupt` есть `isGraphInterrupt(error)` и `error.interrupts` (payload HITL). Ошибки инструментов, возвращаемые как JSON `{ ok: false }` (текущие `fetch_*`), нужно разбирать по результату, а не только по `catch`.
+4. **HITL и resume:** при `interrupt()` в инструменте `beforeAgent` вызывается только на первом invocation, `afterAgent` **не вызывается**; `wrapToolCall` ловит `GraphInterrupt` и пробрасывает его дальше. На resume `beforeAgent` **не вызывается**, первый хук — `wrapToolCall` (тот же tool call выполняется повторно с начала; инструмент видит resume-значение); затем `beforeModel`/`wrapModelCall`/`afterModel`/`afterAgent`. `GraphCallbackHandler` при передаче через `callbacks` получает `handleInterrupt` (runId, checkpointId, interrupts) и `handleResume` (новый runId, checkpointId), но его подключение на сервере пока не проверено.
+5. **Ошибка/отмена:** при исключении инструмента и при `AbortError` модели `afterAgent` **не вызывается**; в checkpoint остаётся состояние, записанное `beforeAgent` (без события завершения). Частичную запись сегмента нужно финализировать в `wrapModelCall`/`wrapToolCall` catch (и/или в обработчике interrupt), а не в `afterAgent`.
+6. **Логический run и новый вопрос:** `beforeAgent` выполняется на каждый новый пользовательский ввод (не на resume), поэтому новый `runId` и `segmentIndex: 0` естественно создаются там; на resume нужно продолжать сохранённый `runId` со следующим `segmentId`/`segmentIndex`. Состояние, записанное `afterAgent`, сохраняется в checkpoint (`getState` его видит).
+7. **Per-run коллектор без checkpoint-контента:** `UntrackedValue` в `StateSchema` работает как неперсистируемое поле: инструмент видит его в `runtime.state`, `getCurrentTaskInput()` внутри `wrapModelCall`/`wrapToolCall` возвращает сырое состояние с этим полем, `getState`/результат `invoke` его не содержат; параллельные thread получают разные коллекторы. Ограничения: (а) `UntrackedValue` с `_`-префиксом в `middleware.stateSchema` падает в `derivePrivateState` (`value.optional is not a function`); (б) без `_`-префикса `createAgentState` добавляет поле в input/output и получает конфликт каналов; рабочий вариант — `UntrackedValue` в top-level `stateSchema` с `_`-префиксом; (в) в `beforeModel`/`afterModel`/`afterAgent` и `runtime.state` middleware-хуков этого поля нет, а на resume оно сбрасывается. Для финализации/эмита и resume нужен per-process реестр активных сегментов (ключ — уникальный `segmentId`/`runId`, очистка при завершении/ошибке/отмене) либо иной механизм с явным решением по повторным interrupt.
+8. **Транспорт LangGraph Dev** и реальные формы streaming-событий сервера в этом спайке не перепроверялись (остаётся на C2.5/E2.3); spike выполнен in-process.
+
+**Вывод C0:** механизм реализации C существует; базовые хуки и ошибки/прерывания перехватываются, содержимое не попадает в checkpoint через untracked-поле. Риски для C1/C2: финализация частичных записей вне `afterAgent`, отсутствие `beforeAgent` на resume и повторное выполнение инструмента на resume, а также необходимость реестра/иного способа доступа к коллектору в `afterAgent` и между invocation при resume. Перед C1 нужно зафиксировать контракт `runId`/`segmentId` для resume (включая повторный interrupt) и выбрать способ хранения активного коллектора.
+
+#### Реализация C1 (контракт телеметрии, 2026-12-17)
+
+- `apps/agent/src/telemetry/schema.ts` — Zod-схема v1 с `z.strictObject`, `RunSegmentRecordSchema` и логическим `RunRecordSchema`, `PersistedTelemetryStateSchema`; типы только через `z.infer`, `parse*`/`serialize*`.
+- В запись добавлены `hitlPaused`, `previewLimit`, обязательный `models.agent`, типизированный `resultMetadata.fetch` для `fetch_*`, `AgentStepEvent` с `name`/`kind`/`parentStep`, HITL-поля через `TelemetryJsonValueSchema` и `decisionTypes: approve|edit|reject`, `ErrorEvent.message` опционален для metadata.
+- Кросс-валидация: `durationMs === endedAt - startedAt`, `hitlPaused === (status === "interrupted")`, `input` только на `segmentIndex 0`, запрет контентных полей в `metadata`, лимит `previewLimit` для preview-строк (включая рекурсивные HITL JSON), обязательное сообщение error в preview/full, согласованность `usage`/`tools` segment ≤ accumulated; для логического run — непрерывные `segmentIndex`, одинаковые run/thread/profile/models/contentMode/previewLimit, resume только после `interrupted` и с событием `hitl_resume`, суммы длительностей/ожидания/редакций.
+- `apps/agent/src/telemetry/contract.ts` — контракт C1.2: `allocateNewQuestionSegment` (новый `runId`, `segmentIndex 0`, сброс счётчиков), `allocateResumeSegment` (тот же `runId`, следующий `segmentIndex`, сохранение счётчиков), `finishSegmentState` (в checkpoint только статус/время/счётчики), `buildRunRecord`/`groupRunSegments`, `createEmptyUsageCounters`/`createEmptyToolCounters`, `TelemetryContractError`.
+- Тесты: `schema.test.ts` и `contract.test.ts` — 22 теста (preview/metadata/full, все типы событий, частичные записи, строгость, HITL-переходы, группировка сегментов, отсутствие контента в persisted state).
+
+- [x] **C1.1** Добавить `apps/agent/src/telemetry/schema.ts`: Zod-схема v1 (`RunSegmentRecord`/`RunRecord`-представление, поля из §2.1), версия, строгая валидация, сериализация; типы только из схемы.
+- [x] **C1.2** Зафиксировать контракт HITL: один логический `runId` на пользовательский вопрос; resume — следующий `segmentId` с тем же `runId`; `interrupted`/`error`/`cancelled` — валидные частичные записи; новый вопрос в thread — новый `runId`.
+- [x] **C1.3** События контракта: agent step, LLM call, tool call/result, transcription call, vision call, HITL interrupt/resume, error, cancellation; единые поля `type`, `at`, `durationMs`, `status`.
+
+#### Реализация C2 (сбор телеметрии, 2026-12-17)
+
+- `apps/agent/src/telemetry/content.ts` — политика `metadata`/`preview`/`full`, обрезка превью, извлечение текста/ролей сообщений, `input` с метаданными вложений (без base64), `parseFetchResultMetadata` для `fetch_*`, разбор interrupt `actionRequests`/`reviewConfigs`, resume-решений (`decisions`, `editedAction`, `message`), чтение `nullResume`/scratchpad LangGraph без мутации, маппинг `usage_metadata`.
+- `apps/agent/src/telemetry/errors.ts` — классификация ошибок (`error`/`timeout`/`cancelled`, `AbortError`, коды) и `finish_reason`/`stop_reason`.
+- `apps/agent/src/telemetry/collector.ts` — `TelemetryCollector` (события `agent_step`, `llm_call`, `tool_call`, `transcription_call`, `vision_call`, `hitl_interrupt`, `hitl_resume`, `error`, `cancellation`; счётчики segment/accumulated; финализация, emit best-effort) и `TelemetryRegistry` (per-thread активный сегмент, pause/resume, очистка; без глобального состояния модели).
+- `apps/agent/src/telemetry/instrumentation.ts` — обёртка vision-модели и transcription-порта: `vision_call`/`transcription_call` с usage до того, как `fetch_audio.tool.ts` теряет usage; портативные инструменты не изменены; композиционные корни `fetch_image.ts`/`fetch_audio.ts` подключают обёртки.
+- `apps/agent/src/middleware/telemetry.ts`, `telemetry/state.ts` — middleware `runTelemetry`: `beforeAgent` (новый `runId` на вопрос), `wrapModelCall` (LLM usage/ответ/ошибки), `wrapToolCall` (tool_call по call id, `fetch_*` metadata, JSON `ok:false`/timeout, ошибки, `GraphInterrupt` partial-запись), `afterAgent` (успешное завершение сегмента и сохранение только счётчиков/идентификаторов в `telemetryState`); на resume первый хук `wrapToolCall` поднимает новый сегмент того же `runId` и пишет `hitl_resume`; `agent.ts` подключает телеметрию после model-profile middleware (`ModelProfileStateFields` объявлены в `TelemetryState`, чтобы LangGraph передавал профиль в хуки).
+- Тесты: `middleware/telemetry.test.ts` (9), `telemetry/instrumentation.test.ts` (7), `telemetry/c2-fixtures.test.ts` (1) — нормальный run, follow-up, HITL interrupt+resume и `waitedMs`, tool error, JSON timeout, provider error, abort/cancel, metadata/full, sink failure, vision/transcription usage и их ошибки, fixture ChatOpenRouter; всего **317 тестов**. Роль `structured` поддержана в `recordLlmCall`; активного structured-вызова в текущем графе нет.
+- **C2.5:** временный LangGraph Dev (`c2spike`, порт 2026) + LangGraph SDK `runs.stream` подтвердил через реальный транспорт: normal run, interrupt (`values` чанк с `__interrupt__`, partial record `interrupted`), resume с `{ decisions: [...] }` (решение читается из `scratchpad.nullResume` до выполнения инструмента, `hitl_resume` с `editedAction`, один `runId`, `segmentIndex 0→1`, накопленные счётчики); временные файлы удалены. Fixture ChatOpenRouter подтвердил маппинг `usage_metadata`/`finish_reason`. Deployed LangSmith endpoint в этом окружении не проверялся; агентский узел в установленном `langchain` вызывает `model.invoke`, поэтому `streaming` фиксируется как флаг модели (`false` в fixture) и отдельные streaming-чанки не собираются.
+
+- [x] **C2.1** Сбор LLM usage/метаданных: callback metadata (`usage_metadata`, response metadata), streaming финальные чанки, vision/structured вызовы; отсутствующий usage опускается; ошибки провайдера фиксируются без падения run.
+- [x] **C2.2** Сбор инструментов: обёртка/таймеры по tool call id, статусы/таймауты, аргументы/результаты по content mode; не ломать текущие результаты инструментов для LLM.
+- [x] **C2.3** Сбор transcription usage на уровне адаптера/порта (сейчас `fetch_audio.tool.ts` usage теряет); модель, `seconds`, `totalTokens`, длительность.
+- [x] **C2.4** Сбор HITL: interrupt payload (action requests), resume-решения/editedAction, ожидание между сегментами; отменённый/оборванный stream и оставшийся pending interrupt дают валидную частичную запись.
+- [x] **C2.5** Проверить фактические формы событий/колбэков на LangGraph Dev и (если доступно) на deployed LangSmith endpoint; зафиксировать различия/фолбэки в коде и тестах-фикстурах.
+
+#### Реализация C3 (sinks и env-конфигурация, 2026-12-17)
+
+- `apps/agent/src/telemetry/sinks.ts` — порт `RunLogSink`: `ConsoleRunLogSink` (одна JSON-строка на сегмент в stdout), `JsonlFileRunLogSink` (append-only `flag: "a"`, ленивое создание каталога, сериализованная очередь записей, `flush()` для тестов/завершения, без ротации), `writeRecordToSinks`/`createRunLogSinkWriter` (best-effort: синхронные исключения и rejections ловятся и логируются, не блокируют и не ломают run).
+- `apps/agent/src/telemetry/config.ts` — `readTelemetryConfig(env)` + `TelemetryConfigError` + `createRunLogSinks`:
+  - `RUN_TELEMETRY_SINK`: `console` (default), `jsonl`, `both`, `off`; при незаданном `RUN_TELEMETRY_SINK` установленный `RUN_TELEMETRY_JSONL_PATH` включает `both`;
+  - `RUN_TELEMETRY_JSONL_PATH`: opt-in путь JSONL (по умолчанию выключен); обязателен для `jsonl`/`both`;
+  - `RUN_TELEMETRY_CONTENT_MODE`: `metadata | preview | full`, default `preview`;
+  - `RUN_TELEMETRY_PREVIEW_LIMIT`: положительное целое, default `400`.
+  Некорректные значения дают понятную ошибку на старте; пустые/пробельные считаются незаданными.
+- `apps/agent/src/agent.ts` — читает конфигурацию телеметрии в composition root, подключает sinks через `emit`; при `off` telemetry middleware не добавляется.
+- Документация/env-таблицы обновлены: `apps/agent/.env.example`, `README.md`, `apps/agent/README.md`, `apps/web/docs/configuration.md`; `.data/` добавлен в `.gitignore` (корень и `apps/agent`). Указано, что локальный JSONL эфемерен на serverless/LangSmith и не ротируется стартером.
+- Тесты: `telemetry/sinks.test.ts` — 9 тестов (defaults/env precedence/валидация, console JSONL-строка, append-only JSONL с созданием каталогов и без усечения, ошибка JSONL sink не ломает и логируется, sync/async ошибки диспетчера не маскируются и не блокируют другие sinks).
+
+- [x] **C3.1** Порт `RunLogSink` и реализация console JSON (структурированная строка на сегмент/итог); ошибки sink логируются и никогда не ломают/не задерживают run (best-effort).
+- [x] **C3.2** JSONL sink: opt-in по env-пути, append-only, создание каталога, валидная строка на запись, без ротации; путь по умолчанию выключен.
+- [x] **C3.3** Конфигурация телеметрии: env для sink/пути, `contentMode` (default `preview`), лимит превью; документировать в env-таблицах.
+
+#### Реализация C4 (политика контента и редакция секретов, 2026-12-17)
+
+- `apps/agent/src/telemetry/redaction.ts` — `redactSecrets`: API-ключи `sk-…`/`lsv2_…`, `Bearer`/`Authorization`/`Basic`, `Cookie`/`Set-Cookie`/`x-agent-service-token`/`x-api-key`, query-параметры с ключами, чувствительные key/value-пары, `data:…;base64,…` и длинные высокоэнтропийные base64-блобы; `redactValueDeep` — рекурсивная редакция строк и чувствительных JSON-ключей; `isSensitiveKey`.
+- `apps/agent/src/telemetry/content.ts` — санитизация до обрезки preview; в `metadata` контентные поля отсутствуют; в `preview` строки обрезаются до `previewLimit`; в `full` контент не обрезается, но проходит редакцию; system prompt в preview заменяется маркером длины, в full — редактированный текст; чувствительные ключи в HITL-args/editedAction заменяются на `[REDACTED]`; бинарные data URI/base64 не попадают в запись.
+- `apps/agent/src/telemetry/collector.ts` — счётчик `redactions` учитывает замены контента; финальный рекурсивный sweep перед валидацией/emit ловит секреты в метаданных и остальных строковых полях; счётчик попадает в `RunSegmentRecord.redactions`.
+- `C4.3`: `full` остаётся только явным `RUN_TELEMETRY_CONTENT_MODE=full` (default `preview` проверен тестами конфигурации); предупреждение добавлено в `.env.example`, `README.md`, `apps/agent/README.md`, `apps/web/docs/configuration.md`.
+- Тесты: `telemetry/redaction.test.ts` — 8 тестов (все паттерны, data URI/base64, рекурсивные ключи, preview-обрезка после редакции, preview/full/metadata без утечек); добавлен integration-тест в `middleware/telemetry.test.ts`; всего **335 тестов**.
+
+- [x] **C4.1** Политика контента `metadata`/`preview`/`full` (default `preview`): обрезка текстов, отсутствие бинарников/base64, system prompt не в preview/full? (в full допустим с редакцией), ограничение размеров.
+- [x] **C4.2** Редакция секретов до записи: API-ключи (`sk-…`, `lsv2_…`), `Bearer`/Authorization, cookie/service-token, query-параметры с ключами; рекурсивная санитизация всех строковых полей; счётчик редакций.
+- [x] **C4.3** Проверить, что `full` включается только явным opt-in; предупреждение в доках.
+
+#### Реализация C5 (тесты и проверки C, 2026-12-17)
+
+- **C5.1:** валидация схемы и все типы событий (`schema.test.ts`), частичные записи interrupted/error/cancelled и контракт сегментов (`contract.test.ts`), маппинг fixture-сценариев success/tool error/provider error/JSON timeout/cancelled/interrupt+resume (`middleware/telemetry.test.ts`), fixture реального `ChatOpenRouter` (`c2-fixtures.test.ts`), JSONL round-trip/append-only и sink failure (`sinks.test.ts`), а также round-trip console/JSONL из C5.2.
+- **C5.2:** `telemetry/c5-secret-leak.test.ts` — 3 теста (metadata/preview/full): API-ключи, Bearer/Authorization, cookies, service token, query-секрет, data URI/base64 и HITL-секреты не попадают ни в console, ни в JSONL; обе строки валидны и совпадают; в preview/full `redactions > 0`.
+- **C5.3:** в `middleware/telemetry.test.ts` проверено, что `telemetryState` в checkpoint не содержит пользовательского текста, ответа модели, tool args/result и HITL payload (обычный run, pause и resume); добавлены счётчики вызовов (2 model calls / 1 tool call на tool-loop), в fixture ChatOpenRouter `fetch` вызван один раз, в instrumentation vision/transcription порты вызываются один раз; отдельные вызовы провайдера телеметрия не делает.
+- Итого тесты agent: **31 файл / 338 тестов** (335 + 3 secret-leak); критерии этапа C в §5 выполнены.
+
+- [x] **C5.1** Тесты: валидация схемы; маппинг fixture-событий (success, tool error, provider error, timeout, cancelled, interrupt+resume); JSONL round-trip; частичные записи валидны; sink failure не влияет на run.
+- [x] **C5.2** Secret-leak тесты: ключи/токены/cookie не появляются в console/JSONL ни в одном режиме.
+- [x] **C5.3** Проверить, что телеметрия не дублирует контент в checkpoint state и не добавляет лишних вызовов провайдера.
 
 ### D. Минимальный UI (отложено на следующую итерацию)
 
 - [ ] **D1 (позже)** Компактная сводка model/tokens/duration/error под сообщением — отдельный план/итерация.
 - [ ] **D2 (позже)** Пикер профиля в UI (и способ получения allowlist web-приложением от отдельного agent-деплоя) — отдельный план/итерация.
-- [ ] **D3 (инвариант, проверить в v1)** HITL-контракт, `deep-agent-config` и текущий визуальный дизайн не изменены.
+- [x] **D3 (инвариант, проверить в v1)** HITL-контракт, `deep-agent-config` и текущий визуальный дизайн не изменены. (Проверено: web-код не менялся, кроме `docs/configuration.md`; HITL-контракт сохранён.)
 
 ### E. Документация, совместимость, проверка
 
-- [ ] **E1.1** Обновить `README.md`, `apps/agent/README.md`, `apps/web/docs/configuration.md` (env, профили, precedence, телеметрия, content mode, JSONL, ограничения serverless).
-- [ ] **E1.2** Обновить `docs/roadmap.md` (матрица расширений, ссылка на этот план и статус).
-- [ ] **E1.3** Зафиксировать в `docs/starter-todo-model-config-and-run-telemetry.md` (или новом статусном блоке) что v1 реализует A+B+C+E, а D1/D2 отложены.
-- [ ] **E2.1** Проверить env-only обратную совместимость: существующий `.env` без новых переменных запускает агента и чат как раньше.
-- [ ] **E2.2** Прогнать `npm --prefix apps/agent run typecheck`, `npm --prefix apps/agent test`, затем `npm run verify` из корня — всё зелёное.
-- [ ] **E2.3** Runtime smoke в запущенных `dev:web`/`dev:agent` (через next-dev-loop/MCP): обычный чат, вложения, HITL, один run с телеметрией в консоли и с опциональным JSONL.
-- [ ] **E3.1** Топология: изменения только в `apps/agent` (плюс документация/точечно web docs); нет lab-терминов/зависимостей; релизный экспорт не затронут до отдельного решения о версии.
-- [ ] **E4.1** Отметить риски и меры: дрейф SDK-API (спайк + фикстуры), связка с формами stream-событий (адаптер событий), случайное cross-run состояние (тесты параллельных run), лишняя задержка/вызовы (best-effort sink), чувствительные данные (preview default + редакция + тесты), рост upstream-diff (минимум правок UI).
+#### Реализация E (документация, совместимость и закрытие v1, 2026-12-17)
+
+- **E1.1:** `README.md`, `apps/agent/README.md`, `apps/web/docs/configuration.md` и `apps/agent/.env.example` описывают профили/precedence, telemetry env, content modes, редакцию, JSONL (append-only, no rotation, ephemeral на serverless/LangSmith), отсутствие UI-пикера/telemetry UI и предупреждение `full` opt-in.
+- **E1.2:** `docs/roadmap.md` — добавлены ограничения телеметрии, строки extension matrix «Models & providers» и «Run telemetry» со статусом v1 и следующими шагами (D1/D2, внешние sinks, провайдеры), ссылка на архивный план и статус A+B+C+E.
+- **E1.3:** `docs/starter-todo-model-config-and-run-telemetry.md` — статусный блок: v1 реализует A+B+C+E, D1/D2 отложены; исходный чеклист оставлен историческим baseline с указанием, что финальные решения плана приоритетнее.
+- **E2.1:** существующий `apps/agent/.env` без новых telemetry-переменных запустил `dev:agent` (граф `agent` зарегистрирован), профиль `default` и чат отработали как раньше; `RUN_TELEMETRY_JSONL_PATH` не требовался (дефолт `console`/`preview`).
+- **E2.2:** `npm --prefix apps/agent run typecheck`, `npm --prefix apps/agent test` и `npm run verify` из корня — зелёные (web 96 тестов + build; agent 31 файл / 338 тестов).
+- **E2.3:** runtime smoke в запущенных `dev:web` + `dev:agent` через MCP `browse`: обычный чат в UI (`ui-smoke-ok`), вложение `.md` загружено через UI и прочитано `fetch_text` (ответ `alpha-7319`), телеметрия ушла в консоль (JSON-строки) и в JSONL при `RUN_TELEMETRY_JSONL_PATH=.data/e2-run-logs.jsonl` (валидные preview-записи, включая `tool_call fetch_text`). В текущем агенте нет HITL-инструмента, поэтому ручной HITL-сценарий в UI не запускался: HITL-контракт покрыт интеграционными тестами middleware и отдельным LangGraph Dev smoke `c2spike` (C2.5); UI/`deep-agent-config` не менялись.
+- **E3.1:** изменения кода — только `apps/agent`; документация — корневой `README.md`, `docs/`, `apps/agent/README.md`, `.env.example`, точечно `apps/web/docs/configuration.md`; lockfile/зависимости не менялись, lab-кода/лабораторных зависимостей нет, релизный экспорт не затронут.
+- **E4.1:** риски и меры:
+
+| Риск | Мера |
+|---|---|
+| Дрейф SDK-API (`langchain`/`langgraph`/`deepagents`) | Спайк C0 и B1, тесты на установленных версиях, fixture ChatOpenRouter, изоляция адаптеров/хуков |
+| Связка с формами stream/событий | Сбор через middleware-хуки и `getCurrentTaskInput`, фикстуры событий, LangGraph Dev smoke `c2spike`; fallback чтения `nullResume`/scratchpad без мутации |
+| Случайное cross-run состояние | Нет глобального mutable-состояния модели; `TelemetryRegistry` по thread, тесты параллельных thread/профилей и очистка слотов |
+| Лишняя задержка/вызовы провайдера | Sinks best-effort без await/исключений, тесты счётчиков вызовов (model/tool/vision/transcription/fetch), лишних вызовов нет |
+| Чувствительные данные в логах | `preview` default, рекурсивная редакция секретов/base64 до truncate, `full` только opt-in, secret-leak тесты console/JSONL во всех режимах, в checkpoint только `telemetryState` без контента |
+| Рост upstream-diff | UI-код не менялся (кроме docs), изменения сосредоточены в `apps/agent` и телеметрическом слое |
+
+- [x] **E1.1** Обновить `README.md`, `apps/agent/README.md`, `apps/web/docs/configuration.md` (env, профили, precedence, телеметрия, content mode, JSONL, ограничения serverless).
+- [x] **E1.2** Обновить `docs/roadmap.md` (матрица расширений, ссылка на этот план и статус).
+- [x] **E1.3** Зафиксировать в `docs/starter-todo-model-config-and-run-telemetry.md` (или новом статусном блоке) что v1 реализует A+B+C+E, а D1/D2 отложены.
+- [x] **E2.1** Проверить env-only обратную совместимость: существующий `.env` без новых переменных запускает агента и чат как раньше.
+- [x] **E2.2** Прогнать `npm --prefix apps/agent run typecheck`, `npm --prefix apps/agent test`, затем `npm run verify` из корня — всё зелёное.
+- [x] **E2.3** Runtime smoke в запущенных `dev:web`/`dev:agent` (через next-dev-loop/MCP): обычный чат, вложения, HITL, один run с телеметрией в консоли и с опциональным JSONL.
+- [x] **E3.1** Топология: изменения только в `apps/agent` (плюс документация/точечно web docs); нет lab-терминов/зависимостей; релизный экспорт не затронут до отдельного решения о версии.
+- [x] **E4.1** Отметить риски и меры: дрейф SDK-API (спайк + фикстуры), связка с формами stream-событий (адаптер событий), случайное cross-run состояние (тесты параллельных run), лишняя задержка/вызовы (best-effort sink), чувствительные данные (preview default + редакция + тесты), рост upstream-diff (минимум правок UI).
 
 ## 5. Проверка и определение готовности
 
-- [ ] Критерии этапа A: реестр и precedence покрыты тестами, env-only установка работает, секретов в реестре нет.
-- [ ] Критерии этапа B: два параллельных профиля изолированы, смена профиля в thread отклонена, resume сохраняет модель, HITL и UI не сломаны.
-- [ ] Критерии этапа C: валидный v1-контракт, частичные записи при interrupt/error/cancel, JSONL round-trip, secret-leak тесты, sink не влияет на run.
-- [ ] Критерии этапа E: документация обновлена, `npm run verify` зелёный, smoke в dev-серверах подтверждён.
-- [ ] После выполнения: перенести план в `plans/archive/` и обновить статусы в `docs/roadmap.md`.
+- [x] Критерии этапа A: реестр и precedence покрыты тестами, env-only установка работает, секретов в реестре нет.
+- [x] Критерии этапа B: два параллельных профиля изолированы, смена профиля в thread отклонена, resume сохраняет модель, HITL и UI не сломаны.
+- [x] Критерии этапа C: валидный v1-контракт, частичные записи при interrupt/error/cancel, JSONL round-trip, secret-leak тесты, sink не влияет на run.
+- [x] Критерии этапа E: документация обновлена, `npm run verify` зелёный, smoke в dev-серверах подтверждён.
+- [x] После выполнения: перенести план в `plans/archive/` и обновить статусы в `docs/roadmap.md`.
 
 ## 6. Команды проверки
 
@@ -221,12 +306,22 @@ npm run dev:agent
 
 ## 7. Открытые технические вопросы (решаются в ходе этапов, не требуют решения пользователя)
 
+> **Historical snapshot (2026-12-16).** Все вопросы ниже закрыты в ходе C1–E и
+> отражены в разделах реализации выше и в документации
+> (`docs/run-telemetry.md`, `README.md`, `apps/agent/README.md`,
+> `apps/web/docs/configuration.md`).
+
 - ~~Механизм per-run выбора модели в статическом `createDeepAgent` (спайк 0.2) — gate для B.~~ Решён в этапе 0: middleware `wrapModelCall` + персистируемый `profileId` (см. «Реализация B1»).
 - Точный способ хранения `modelSelection`/`telemetryState` (stateSchema vs metadata) после спайка; главное — без глобального состояния и без контента в checkpoint.
 - Итоговые имена env для профиля/sink/content mode/лимита превью — зафиксировать в A/E и синхронизировать во всех доках.
 - Поведение JSONL на serverless/LangSmith-деплое (эфемерная ФС) — только документировать, не эмулировать хранилище.
 
 ## 8. Резюме для продолжения в новой сессии (2026-12-16)
+
+> **Historical snapshot.** Это резюме относится к промежуточной точке после
+> этапов A и B; этапы C и E завершены 2026-12-17 (см. разделы реализации C0–C5
+> и E выше). Пользовательская документация: `docs/run-telemetry.md`,
+> `README.md`, `apps/agent/README.md`, `apps/web/docs/configuration.md`.
 
 ### ✅ Выполнено: Этап A (полностью) + Этап B (B1–B5)
 

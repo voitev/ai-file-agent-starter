@@ -78,22 +78,36 @@ Fill in `apps/agent/.env`:
 | `VISION_MODEL` | for images | Any vision-capable model id from OpenRouter (no code default), e.g. `deepseek/deepseek-v4.1-flash-1017` |
 | `AUDIO_TRANSCRIPTION_MODEL` | for audio | Transcription model id (no code default), e.g. `qwen/qwen3-asr-1.7b` |
 | `AGENT_MODEL` | no | Chat model; defaults to `deepseek/deepseek-v4.1-flash-1017` |
+| `STRUCTURED_MODEL` | no | Structured-output model; defaults to `openai/gpt-oss-20b` |
 | `AGENT_MODEL_PROFILE` | no | Named model profile from registry (e.g. `example`); falls back to `default` profile built from per-role env vars |
+| `RUN_TELEMETRY_SINK` | no | `console` (default), `jsonl`, `both`, or `off` |
+| `RUN_TELEMETRY_JSONL_PATH` | no | Opt-in JSONL file path (e.g. `./.data/run-logs.jsonl`); append-only, no rotation |
+| `RUN_TELEMETRY_CONTENT_MODE` | no | `metadata`, `preview` (default, truncated/redacted), or `full` (explicit opt-in, redacted; may still contain sensitive user content) |
+| `RUN_TELEMETRY_PREVIEW_LIMIT` | no | Max characters per preview content string (default `400`) |
 
 #### Model profiles
 
 The agent resolves models through a registry with named profiles:
 
-- `default` — built from `AGENT_MODEL`, `STRUCTURED_MODEL`, `VISION_MODEL` and
-  `AUDIO_TRANSCRIPTION_MODEL` (same fallbacks as before).
-- `example` — a named profile covering `agent`, `structured`, `vision` and
-  `transcription` roles with fixed model ids.
+- `default` — built from env: `AGENT_MODEL` (fallback
+  `deepseek/deepseek-v4.1-flash-1017`), `STRUCTURED_MODEL` (fallback
+  `openai/gpt-oss-20b`), and optional `VISION_MODEL` /
+  `AUDIO_TRANSCRIPTION_MODEL`. Vision/transcription have no code default and
+  fail lazily when their tool is called without a configured model.
+- `example` — fixed model ids covering every role:
+  - `agent` + `vision`: `deepseek/deepseek-v4.1-flash-1017`;
+  - `structured`: `openai/gpt-oss-20b` (role available in the registry;
+    the current graph uses the `agent` role for chat);
+  - `transcription`: `qwen/qwen3-asr-1.7b`.
 
-Selection precedence for a new thread: explicit `requestedProfile` in the
-run request → `AGENT_MODEL_PROFILE` env → `default`. The selected profile is
-stored in the thread checkpoint and is used for the chat model and for the
-`fetch_image` / `fetch_audio` tools. A different profile in an existing thread
-is rejected; start a new thread instead.
+Model env variables (`AGENT_MODEL`, etc.) affect only the `default` profile;
+named profiles use their fixed ids. Selection precedence for a new thread:
+explicit `requestedProfile` in the run request → `AGENT_MODEL_PROFILE` env →
+`default`. The selected profile is stored in the thread checkpoint and is used
+for the chat model and for the `fetch_image` / `fetch_audio` tools. A different
+profile in an existing thread is rejected; start a new thread instead.
+Environment values are read when the agent starts, so restart `dev:agent` after
+changing them; existing threads keep the profile they were created with.
 
 There is no profile picker in the web UI (v1). API clients using the LangGraph
 SDK pass the profile on the first run, preferably via `context` (the
@@ -106,8 +120,28 @@ await client.runs.stream(threadId, "agent", {
 });
 ```
 
+For `useStream`/`stream.submit`, pass it in the submit options:
+`await stream.submit(input, { context: { requestedProfile: "example" } })`.
 On a subsequent run or resume, omit it or pass the same id; the persisted
-thread profile wins.
+thread profile wins. An unknown profile fails with `ModelProfileError`.
+
+#### Run telemetry
+
+Each logical run is emitted as one structured JSON line per segment (a new
+question starts a new `runId`; a HITL resume appends the next segment with the
+same `runId`). The default sink is structured JSON on stdout. Setting
+`RUN_TELEMETRY_JSONL_PATH` opts into an append-only JSONL file (and, when
+`RUN_TELEMETRY_SINK` is unset, keeps the console sink too); the starter does not
+rotate or clean the file. `.data/` is gitignored; local files are ephemeral on
+serverless/LangSmith deployments, where console logs or an external sink should
+be used instead. `preview` is the default content mode. Secret-like values (API
+keys, Authorization/Bearer, cookies, service tokens, query secrets, data
+URIs/base64) are redacted before writing in every mode. `full` requires explicit
+opt-in and may still contain sensitive user content, so use it only for
+temporary debugging. There is no telemetry or model-picker UI in the web app
+(v1); inspect logs or set `RUN_TELEMETRY_SINK=off` to disable telemetry. See
+[Run telemetry: how to use it](docs/run-telemetry.md) for JSONL viewing
+examples, `jq` recipes, record fields and content-mode details.
 
 ### 3. Web configuration
 
@@ -276,8 +310,10 @@ Details and the manual upstream sync procedure:
 ## Documentation
 
 - [Demo scenarios](docs/demo-scenarios.md)
+- [Run telemetry: how to use it](docs/run-telemetry.md)
 - [Roadmap and extensions](docs/roadmap.md)
 - [Starter TODO: model config and run telemetry](docs/starter-todo-model-config-and-run-telemetry.md)
+- [Completed model config and run telemetry plan](plans/archive/starter-model-config-and-run-telemetry-plan.md)
 - [Model Lab idea](docs/model-lab-idea.md)
 - [Upstream sync and topology](docs/upstream-sync.md)
 - [Web app docs](apps/web/docs/getting-started.md) — configuration, file handling, backend contract

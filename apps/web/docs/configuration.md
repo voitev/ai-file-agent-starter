@@ -85,9 +85,50 @@ Notes:
 ## Agent backend environment
 
 The agent lives in `apps/agent` (monorepo sibling). Its `.env` holds
-`OPENROUTER_API_KEY`, model ids, `FETCH_FILE_ALLOWED_ORIGINS`, attachment limits, and
-`AGENT_FILE_SERVICE_TOKEN`. See `apps/agent/.env.example` and
-`apps/agent/README.md` for the full list.
+`OPENROUTER_API_KEY`, model ids, `FETCH_FILE_ALLOWED_ORIGINS`, attachment limits,
+telemetry settings, and `AGENT_FILE_SERVICE_TOKEN`. See `apps/agent/.env.example`
+and `apps/agent/README.md` for the full list.
+
+### Run telemetry
+
+The agent emits one structured JSON telemetry line per run segment. It is
+configured only through `apps/agent/.env` (the web UI has no telemetry UI in v1):
+
+| Variable                      | Default   | Purpose                                                                                                                     |
+| ----------------------------- | --------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `RUN_TELEMETRY_SINK`          | `console` | `console`, `jsonl`, `both`, or `off`                                                                                        |
+| `RUN_TELEMETRY_JSONL_PATH`    | unset     | Opt-in append-only JSONL file; setting only this enables `both`                                                             |
+| `RUN_TELEMETRY_CONTENT_MODE`  | `preview` | `metadata`, `preview` (truncated/redacted), or `full` (explicit opt-in, redacted; may still contain sensitive user content) |
+| `RUN_TELEMETRY_PREVIEW_LIMIT` | `400`     | Max characters per preview content string                                                                                   |
+
+Secret-like values (API keys, Authorization/Bearer, cookies, service tokens,
+query secrets, data URIs/base64) are redacted before writing in every mode. The
+`full` mode is explicit opt-in only and may still contain sensitive user content
+even after redaction; use it only for temporary debugging.
+
+Setting only `RUN_TELEMETRY_JSONL_PATH` enables both console and JSONL;
+`jsonl` and `both` require the path, invalid values fail at startup, and env
+values are read when the agent starts (restart `dev:agent`). JSONL paths are
+resolved from `apps/agent`, the parent directory is created lazily, and the file
+is never rotated or truncated. JSONL logs are local files on the agent host and
+are ephemeral on serverless/LangSmith deployments. The web app does not read or
+display telemetry in v1.
+
+Example:
+
+```dotenv
+# apps/agent/.env
+RUN_TELEMETRY_JSONL_PATH=./.data/run-logs.jsonl
+RUN_TELEMETRY_CONTENT_MODE=preview
+```
+
+```bash
+# Inspect recent segments
+tail -f apps/agent/.data/run-logs.jsonl | jq .
+```
+
+See [Run telemetry: how to use it](../../../docs/run-telemetry.md) for record
+fields, event types, `jq` recipes, HITL segments and redaction details.
 
 ## Settings dialog
 
@@ -102,28 +143,52 @@ To reset the UI configuration, clear the `deep-agent-config` key in browser
 
 ## Switching the model
 
-The agent now uses a model registry with named profiles. The `default` profile
-reads per-role model env vars (`AGENT_MODEL`, `STRUCTURED_MODEL`, `VISION_MODEL`,
-`AUDIO_TRANSCRIPTION_MODEL`) with the same fallbacks as before. Named profiles
-(e.g. `example`) use fixed model ids from the registry.
+The agent uses a model registry with named profiles. The `default` profile
+reads per-role model env vars:
+
+- `AGENT_MODEL` (fallback `deepseek/deepseek-v4.1-flash-1017`);
+- `STRUCTURED_MODEL` (fallback `openai/gpt-oss-20b`);
+- `VISION_MODEL` / `AUDIO_TRANSCRIPTION_MODEL` (no code default; optional and
+  fail lazily when their tool is called without a configured model).
+
+The built-in `example` profile uses fixed model ids:
+`agent`/`vision` = `deepseek/deepseek-v4.1-flash-1017`,
+`structured` = `openai/gpt-oss-20b` (role available in the registry; the
+current graph uses the `agent` role for chat), `transcription` =
+`qwen/qwen3-asr-1.7b`. Model env vars affect only `default`.
 
 - **Quick change:** set `AGENT_MODEL` / `STRUCTURED_MODEL` / `VISION_MODEL` /
   `AUDIO_TRANSCRIPTION_MODEL` in `apps/agent/.env` and restart `dev:agent`.
-- **Named profile:** set `AGENT_MODEL_PROFILE=example` in `apps/agent/.env`.
-  The named profile is stored on the thread at its first run, together with
-  the resolved models for all roles (including vision/transcription used by
-  attachment tools).
+- **Named profile:** set `AGENT_MODEL_PROFILE=example` in `apps/agent/.env` and
+  restart `dev:agent`. The named profile is stored on the thread at its first
+  run, together with the resolved models for all roles (including
+  vision/transcription used by attachment tools). Existing threads keep the
+  profile they were created with; create a new thread to switch.
 - The agent uses `@langchain/openrouter`; changing the provider requires editing
   `apps/agent/src/providers/openrouter.ts`.
 
 API clients (LangGraph SDK `runs.stream` / `stream.submit`) can select a
 profile for a new thread by passing `context: { requestedProfile: "example" }`
-(preferred) or `config: { configurable: { requestedProfile: "example" } }`.
+(preferred) or `config: { configurable: { requestedProfile: "example" } }`:
+
+```ts
+await client.runs.stream(threadId, "agent", {
+  input: { messages: [{ role: "user", content: "Hello" }] },
+  context: { requestedProfile: "example" },
+});
+
+// useStream / stream.submit:
+await stream.submit(input, {
+  context: { requestedProfile: "example" },
+});
+```
+
 Explicit selection wins over `AGENT_MODEL_PROFILE`, which wins over `default`.
 Once a thread exists, its persisted profile is used for follow-up questions and
 for `resume`; requesting a different profile in the same thread is rejected
-and requires a new thread. The web UI does not expose a profile picker in v1;
-selection works through env/API only.
+and requires a new thread (unknown profiles fail with `ModelProfileError`). The
+web UI does not expose a profile picker in v1; selection works through env/API
+only.
 
 ## Related docs
 

@@ -33,6 +33,16 @@ matrix in the context of the completed stage plan.
   is accepted as audio; video frames are not analyzed.
 - **Duplicate same-name tool calls in one interrupt are ambiguous** in
   the UI (they are matched by tool name, not `tool_call_id`).
+- **Run telemetry is local and has no in-app viewer.** The starter emits
+  structured JSON on stdout by default and can opt into an append-only JSONL
+  file (`RUN_TELEMETRY_JSONL_PATH`), but keeps no run history, rotation or
+  cleanup. On serverless/LangSmith deployments the local filesystem is
+  ephemeral; external log collection is the operator's/lab's job. The compact
+  usage summary (D1) and profile picker (D2) are deferred.
+- **Telemetry redaction is best-effort and pattern-based.** Known API key,
+  auth/cookie/service-token, query-secret and base64 shapes are redacted before
+  writing, `preview` is the default content mode, and `full` is explicit opt-in;
+  other sensitive user content can still appear in `preview`/`full`.
 
 ## Extension matrix
 
@@ -43,6 +53,8 @@ matrix in the context of the completed stage plan.
 | File types | XLSX (`fetch_spreadsheet`), PPTX; video preview/frames only, no transcription. DOCX and MD are already in the MVP |
 | Agent hosting | Leave LangSmith / hosted Agent Server behind a replaceable boundary, without choosing a host, database or repository yet: keep the static DeepAgents graph and persisted graph state as the source of truth; add a transport-neutral agent API (standard UI-stream protocol, with AG-UI as the leading candidate, plus a thin own threads API); use a pluggable LangGraph checkpointer; put an auth/proxy boundary in front of the agent. Detailed direction below; tracing to self-hosted Langfuse/OpenTelemetry |
 | Agent | Domain sub-agents, a HITL tool that confirms before reading large files, structured outputs |
+| Models & providers | **v1 implemented:** server-side registry with named profiles, env/model precedence, per-thread profile selection and runtime model swap (A/B). Next: in-UI profile picker (D2) and public allowlist route, provider adapters beyond OpenRouter, per-role overrides |
+| Run telemetry | **v1 implemented:** versioned segment contract, per-run events/usage/tools/HITL, console JSON and opt-in JSONL sinks, `preview` default and secret/base64 redaction (C). Next: compact usage summary UI (D1), external/lab sinks, rotation/retention outside the starter, deployed endpoint verification |
 | Quality | Playwright E2E for the demo scenarios; upload tests in CI for both apps |
 
 ## Agent hosting direction (idea, not scheduled)
@@ -90,23 +102,27 @@ approved design.
 - **Frontend compatibility.** Keep the existing chat components working
   through a transport adapter over their current state shape; avoid
   rewriting UI components unless a spike proves it unavoidable.
-- **Order relative to the model/telemetry plan.** Implement the model
-  registry, per-thread profile selection and run telemetry in
-  `apps/agent` first (plan M as written) and keep them
+- **Model/telemetry contract (v1 complete).** The model registry,
+  per-thread profile selection and run telemetry are implemented in
+  `apps/agent` (A+B+C+E; see the
+  [completed plan](../plans/archive/starter-model-config-and-run-telemetry-plan.md)
+  and [telemetry usage guide](run-telemetry.md)) and kept
   transport-independent; hosting work builds on them without changing
   their contracts.
 
 Open decisions (deliberately not fixed): protocol choice, hosting
 provider, database product, repository layout, auth token format.
 
-## Follow-up designs (not started)
+## Follow-up designs
 
+- **Model/provider configuration and run telemetry — v1 complete (A+B+C+E);**
+  [completed plan](../plans/archive/starter-model-config-and-run-telemetry-plan.md),
+  [requirements and status](starter-todo-model-config-and-run-telemetry.md).
+  Deferred to the next iteration: D1 compact usage summary under a chat
+  message, D2 profile picker UI and public profile allowlist route.
 - Agent hosting direction (see above) — starting point for the
   transport, persistence and hosting discussion; no implementation plan
   or host is committed.
-- [Starter TODO: model/provider configuration and run telemetry](starter-todo-model-config-and-run-telemetry.md) —
-  allowlisted model/provider registry, per-run model selection and a
-  versioned per-run log (steps, tool calls, tokens, latency, errors).
 - [Model Lab — idea and architecture](model-lab-idea.md) — separate module
   consuming the starter's model registry and run logs to store traces, view
   them and compare branches/models.

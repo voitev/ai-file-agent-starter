@@ -78,6 +78,7 @@ Fill in `apps/agent/.env`:
 | `VISION_MODEL` | for images | Any vision-capable model id from OpenRouter (no code default), e.g. `deepseek/deepseek-v4.1-flash-1017` |
 | `AUDIO_TRANSCRIPTION_MODEL` | for audio | Transcription model id (no code default), e.g. `qwen/qwen3-asr-1.7b` |
 | `AGENT_MODEL` | no | Chat model; defaults to `deepseek/deepseek-v4.1-flash-1017` |
+| `AGENT_MODEL_PROFILE` | no | Named model profile from registry (e.g. `example`); falls back to `default` profile built from per-role env vars |
 
 ### 3. Web configuration
 

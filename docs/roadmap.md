@@ -41,12 +41,69 @@ matrix in the context of the completed stage plan.
 | Storage | Supabase Storage (plus Supabase Auth/Postgres), Cloudflare R2 or S3 behind the same `FileStorage` interface; direct-to-Blob uploads for large files; retention/cleanup job by object age; an antivirus hook before `save()` |
 | Auth | Per-user password hashes instead of one shared password; tester/admin roles; Auth.js or Supabase Auth with a user table; per-user quotas |
 | File types | XLSX (`fetch_spreadsheet`), PPTX; video preview/frames only, no transcription. DOCX and MD are already in the MVP |
-| Agent hosting | Leave LangSmith: call the graph in a Next route with a free Postgres checkpointer (Neon) and a streaming transport; tracing to self-hosted Langfuse/OpenTelemetry |
+| Agent hosting | Leave LangSmith / hosted Agent Server behind a replaceable boundary, without choosing a host, database or repository yet: keep the static DeepAgents graph and persisted graph state as the source of truth; add a transport-neutral agent API (standard UI-stream protocol, with AG-UI as the leading candidate, plus a thin own threads API); use a pluggable LangGraph checkpointer; put an auth/proxy boundary in front of the agent. Detailed direction below; tracing to self-hosted Langfuse/OpenTelemetry |
 | Agent | Domain sub-agents, a HITL tool that confirms before reading large files, structured outputs |
 | Quality | Playwright E2E for the demo scenarios; upload tests in CI for both apps |
 
+## Agent hosting direction (idea, not scheduled)
+
+Goal: remove the runtime dependency on LangSmith / LangGraph Agent
+Server without locking the starter to a hosting provider, a database
+product, or a single repository layout. This is a direction, not an
+approved design.
+
+- **Graph stays the contract.** Keep the static graph exported from
+  `apps/agent` (`langgraph.json`, graph id `agent`), the existing tools,
+  ports and composition root, the graph-level HITL payloads
+  (`actionRequests`, `reviewConfigs`, `editedAction`) and the model
+  profile stored in persisted graph state (see the model-config and
+  telemetry plan). Transport, protocol and hosting code stay outside
+  the graph.
+- **Standard UI transport.** Evaluate a standard agent-to-UI streaming
+  protocol instead of inventing a custom SSE schema; AG-UI is the
+  leading candidate (event stream, state snapshots/deltas, interrupt
+  outcome and resume). The exact protocol and version are chosen by a
+  spike, not committed here. Graph-level HITL resume semantics must not
+  change.
+- **Threads API is app-owned.** Listing, creating, renaming and deleting
+  threads plus updating thread state stay behind a thin API; no specific
+  web framework or storage schema is fixed. Thread metadata and
+  checkpoints share one ownership boundary so deletion and cleanup stay
+  consistent.
+- **Persistence is pluggable.** Use a LangGraph checkpointer behind
+  configuration (in-memory locally, a durable saver in production); no
+  database vendor is chosen. Migration/setup and retention/TTL are
+  deployment concerns.
+- **Hosting is undecided.** The target must support SSE streaming and
+  long-running work (audio transcription can take up to 120 s, plus
+  multi-step runs). Serverless limits are evaluated per target; an
+  always-on container, a serverless platform, or a separate service are
+  all open options.
+- **Separate repository is an option.** The agent API/service, or only
+  its transport/auth layer, may move to a separate repository. Keep
+  `apps/agent` usable as a library/package that does not depend on
+  `apps/web` or on a particular host; the graph/composition-root
+  interface is the boundary.
+- **Security boundary.** The agent endpoint must not be reachable by the
+  browser without authentication or a server proxy, regardless of the
+  chosen host.
+- **Frontend compatibility.** Keep the existing chat components working
+  through a transport adapter over their current state shape; avoid
+  rewriting UI components unless a spike proves it unavoidable.
+- **Order relative to the model/telemetry plan.** Implement the model
+  registry, per-thread profile selection and run telemetry in
+  `apps/agent` first (plan M as written) and keep them
+  transport-independent; hosting work builds on them without changing
+  their contracts.
+
+Open decisions (deliberately not fixed): protocol choice, hosting
+provider, database product, repository layout, auth token format.
+
 ## Follow-up designs (not started)
 
+- Agent hosting direction (see above) — starting point for the
+  transport, persistence and hosting discussion; no implementation plan
+  or host is committed.
 - [Starter TODO: model/provider configuration and run telemetry](starter-todo-model-config-and-run-telemetry.md) —
   allowlisted model/provider registry, per-run model selection and a
   versioned per-run log (steps, tool calls, tokens, latency, errors).

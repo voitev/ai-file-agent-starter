@@ -102,9 +102,20 @@ To reset the UI configuration, clear the `deep-agent-config` key in browser
 
 ## Switching the model
 
-Set `AGENT_MODEL` in `apps/agent/.env` and restart `npm run dev:agent` (or
-`npm run dev:agent` from the monorepo root). The agent uses `@langchain/openrouter`;
-changing the provider requires editing `apps/agent/src/models/models.ts`.
+The agent now uses a model registry with named profiles. The `default` profile
+reads per-role model env vars (`AGENT_MODEL`, `STRUCTURED_MODEL`, `VISION_MODEL`,
+`AUDIO_TRANSCRIPTION_MODEL`) with the same fallbacks as before. Named profiles
+(e.g. `example`) use fixed model ids from the registry.
+
+- **Quick change:** set `AGENT_MODEL` / `STRUCTURED_MODEL` / `VISION_MODEL` /
+  `AUDIO_TRANSCRIPTION_MODEL` in `apps/agent/.env` and restart `dev:agent`.
+- **Named profile:** set `AGENT_MODEL_PROFILE=example` in `apps/agent/.env` (or
+  pass it via the API/runtime config). Restart `dev:agent` to apply.
+- The agent uses `@langchain/openrouter`; changing the provider requires editing
+  `apps/agent/src/providers/openrouter.ts`.
+
+The web UI does not yet expose a profile picker (planned for a later iteration);
+selection works through env/API only.
 
 ## Related docs
 

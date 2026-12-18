@@ -106,8 +106,10 @@ explicit `requestedProfile` in the run request → `AGENT_MODEL_PROFILE` env →
 `default`. The selected profile is stored in the thread checkpoint and is used
 for the chat model and for the `fetch_image` / `fetch_audio` tools. A different
 profile in an existing thread is rejected; start a new thread instead.
-Environment values are read when the agent starts, so restart `dev:agent` after
-changing them; existing threads keep the profile they were created with.
+Environment values are read when the agent starts, so restart the agent
+(`npm --prefix apps/agent run start`, or `dev:agent` in the alternative
+LangGraph Dev setup) after changing them; existing threads keep the profile they
+were created with.
 
 With `NEXT_PUBLIC_AGENT_MODEL_PROFILES` set, the web UI offers a compact picker
 on new threads: "Default (server)" leaves the agent default in place, while a
@@ -136,8 +138,8 @@ same `runId`). The default sink is structured JSON on stdout. Setting
 `RUN_TELEMETRY_JSONL_PATH` opts into an append-only JSONL file (and, when
 `RUN_TELEMETRY_SINK` is unset, keeps the console sink too); the starter does not
 rotate or clean the file. `.data/` is gitignored; local files are ephemeral on
-serverless/LangSmith deployments, where console logs or an external sink should
-be used instead. `preview` is the default content mode. Secret-like values (API
+serverless or temporary container filesystems, where console logs or an external
+sink should be used instead. `preview` is the default content mode. Secret-like values (API
 keys, Authorization/Bearer, cookies, service tokens, query secrets, data
 URIs/base64) are redacted before writing in every mode. `full` requires explicit
 opt-in and may still contain sensitive user content, so use it only for
@@ -206,9 +208,16 @@ returns `CONFIG_ERROR`. There is no development bypass.
 ### 4. Run both processes
 
 ```bash
-npm run dev:agent   # LangGraph dev on port 2024
-npm run dev:web     # Next.js on port 3000
+npm --prefix apps/agent run start   # own Node server + SQLite on port 2024
+npm run dev:web                     # Next.js on port 3000
 ```
+
+`npm run dev:agent` remains available as the alternative LangGraph Dev setup.
+The own server keeps threads and graph state in
+`apps/agent/.agent_data/agent.sqlite` (gitignored) and does not require
+LangSmith or a paid Agent Server plan. See
+[docs/agent-hosting.md](docs/agent-hosting.md) for configuration, state reset,
+backup, security and troubleshooting.
 
 ### 5. Sign in and smoke-test
 
@@ -222,14 +231,17 @@ npm run dev:web     # Next.js on port 3000
    file, check `FETCH_FILE_ALLOWED_ORIGINS`, `AGENT_FILE_SERVICE_TOKEN`
    and that the agent process can reach `NEXT_PUBLIC_APP_ORIGIN`.
 
-The chat UI calls the agent from the browser, so the agent's CORS
-allowlist must contain the exact origin you opened: `http://localhost:3000`
-and `http://127.0.0.1:3000` are both listed in `apps/agent/langgraph.json`.
-If you add another port or host, add it there and restart the agent, or
-the UI shows "Could not load assistant metadata ... Failed to fetch".
+The chat UI calls the agent from the browser, so the agent's CORS allowlist
+must contain the exact origin you opened. The own server uses
+`AGENT_CORS_ORIGINS` in `apps/agent/.env`; the LangGraph Dev alternative uses
+`apps/agent/langgraph.json`. The defaults include `http://localhost:3000` and
+`http://127.0.0.1:3000`. If you add another port or host, add it in the right
+place and restart the agent, or the UI shows "Could not load assistant
+metadata ... Failed to fetch".
 
 Root shortcuts: `npm run dev:web`, `npm run dev:agent`, `npm run verify`
-(web format/lint/typecheck/tests/build + agent typecheck and tests).
+(web format/lint/typecheck/tests/build + agent typecheck and tests). The default
+agent command is `npm --prefix apps/agent run start`.
 
 To run the file acceptance scenarios without your own files, generate the
 demo fixtures with `node scripts/make-demo-fixtures.mjs` and follow
@@ -260,17 +272,17 @@ Walkthrough of all six demo scenarios: [docs/demo-scenarios.md](docs/demo-scenar
 
 ## Cost of the demo profile
 
-The supported demo profile is local (this quickstart): local web + local
-LangGraph dev + local file storage, with no hosting bill. Model tokens are
-always billed by OpenRouter.
+The supported demo profile is local (this quickstart): local web + the own Node
+agent server with SQLite + local file storage, with no LangSmith subscription
+and no hosting bill. Model tokens are always billed by OpenRouter.
 
 | Component                                | Cost               | Caveat                                                                                                                                                                                                                                        |
 | ---------------------------------------- | ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Local web + agent (dev profile)          | $0 infrastructure  | Node.js 24 on your machine; OpenRouter tokens still apply                                                                                                                                                                                     |
-| Vercel Hobby (optional deploy)           | Included           | Serverless request body limit caps uploads; direct-to-Blob upload is roadmap                                                                                                                                                                  |
-| Vercel Blob (optional deploy)            | Included quota     | Storage stops when the quota is exhausted; no cleanup job yet                                                                                                                                                                                 |
-| LangSmith Agent Server (optional deploy) | Paid plan required | LangSmith Cloud Agent Server requires Plus or above (at the time of writing $39/seat/month, including one small serverless Agent Server); the free Developer plan does not include Agent Server hosting. Verify current pricing before paying |
-| OpenRouter                               | Pay per token      | Not free; keep a low budget key and a short-lived demo window                                                                                                                                                                                 |
+| Local web + own agent (SQLite)           | $0 infrastructure  | Node.js 24 on your machine; OpenRouter tokens still apply                                                                                                                     |
+| Vercel Hobby (optional web deploy)       | Included           | Serverless request body limit caps uploads; direct-to-Blob upload is roadmap                                                                                                  |
+| Vercel Blob (optional web deploy)        | Included quota     | Storage stops when the quota is exhausted; no cleanup job yet                                                                                                                 |
+| LangSmith Agent Server (alternative)     | Not used by default | Optional legacy hosting path, not required for the documented setup; verify current pricing if you choose it                                                               |
+| OpenRouter                               | Pay per token      | Not free; keep a low budget key and a short-lived demo window                                                                                                                 |
 
 A public stand is not deployed by default (see Deployment); there is no
 0 ₽/month public-stand claim. Local infrastructure is free; optional
@@ -283,9 +295,10 @@ deploy time.
   but is not a distributed guarantee on serverless.
 - No retention policy or orphan cleanup: abandoned drafts leave files.
 - No virus scanning; uploaded content is untrusted.
-- The browser talks to the LangGraph deployment directly; login gates
-  the UI and file access, not the agent endpoint (server-side proxy is
-  planned for the live deploy).
+- The browser talks to the agent directly; login gates the UI and file
+  access, not the agent endpoint. The own server is loopback-only by default
+  and has no built-in authentication; put it behind a trusted proxy before any
+  remote exposure.
 - DOCX tables are flattened to cell text in reading order.
 - Attachment tools read files through the chat app only; there is no
   shared filesystem between web and agent.
@@ -302,16 +315,16 @@ shown in the local profile (the quickstart above plus
 [docs/demo-scenarios.md](docs/demo-scenarios.md)); no public demo URL is
 provided, and a live deployment is not required to use the starter.
 
-Deploying is optional and is deferred in the development plan (stage 7,
-kept as an instruction for a separate decision). The planned topology is
-LangSmith Agent Server for the agent and Vercel for the web app. On
-LangSmith Cloud, Agent Server hosting currently requires a Plus or
-Enterprise plan (the free Developer plan does not include it); check the
-current pricing and quotas before choosing this route. The deploy
-checklist, required environment variables per platform and the live
-smoke test are kept in the local archived plan (gitignored, not tracked
-in this repository). Do not invent quota numbers: record what the
-dashboards show.
+Deploying is optional and is not part of the current SQLite MVP. The intended
+starting topology without LangSmith is the own Node agent server with SQLite on
+a single process behind an authenticating reverse proxy, plus the Next.js web
+app where convenient. Keep the agent port private, put the public origin in
+`AGENT_CORS_ORIGINS`, and keep secrets server-side.
+
+PostgreSQL, a shared run queue/worker model and Docker packaging are deferred.
+Do not scale the SQLite backend horizontally. Any future deployment still needs
+its own environment configuration and live smoke test; no public stand or paid
+LangSmith subscription is required for local use.
 
 ## Repository topology
 
@@ -326,6 +339,7 @@ Details and the manual upstream sync procedure:
 
 ## Documentation
 
+- [Using and hosting the agent](docs/agent-hosting.md)
 - [Demo scenarios](docs/demo-scenarios.md)
 - [Run telemetry: how to use it](docs/run-telemetry.md)
 - [Roadmap and extensions](docs/roadmap.md)

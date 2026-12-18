@@ -36,8 +36,8 @@ Browser
   -> ClientProvider -> ChatProvider -> useChat -> ChatInterface
   -> POST /api/uploads / GET /api/files/[id]   (local or Vercel Blob storage)
 
-LangGraph deployment (for example apps/agent in the starter monorepo)
-  -> graph "agent"
+Agent backend (for example the own Node server in apps/agent with SQLite)
+  -> graph "agent" (LangGraph SDK HTTP protocol)
   -> fetch_image / fetch_audio / fetch_pdf / fetch_docx / fetch_text
 ```
 
@@ -49,7 +49,7 @@ the message format.
 
 - Node.js 24 (`.nvmrc`)
 - pnpm
-- A LangGraph deployment to talk to (the starter's `apps/agent`, or your own)
+- A compatible LangGraph backend to talk to (the starter's own Node server in `apps/agent` is the reference; `npm --prefix apps/agent run start`; no LangSmith account required)
 - Optional: a Vercel Blob store for durable attachment storage
 
 ## Quick start

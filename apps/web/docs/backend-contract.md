@@ -9,6 +9,13 @@ implements the minimal state contract and all five attachment tools covered belo
 LangGraph deployment with a `messages` channel works; the attachment tools are optional
 and only needed when the backend should read uploaded files.
 
+The own Node server (`npm --prefix apps/agent run start`) implements the subset of the
+LangGraph SDK HTTP contract used by this UI: assistant lookup, thread
+create/get/update/delete/search with status and metadata filters, streaming runs and
+HITL resume. The wire protocol is unchanged. It does not provide full LangGraph Agent
+Server parity (assistant versioning, store, crons, webhooks, MCP, A2A or durable replay).
+See `docs/agent-hosting.md` in the starter monorepo for operations.
+
 ## What the UI sends
 
 ### Text-only messages
@@ -292,7 +299,8 @@ Return readable tool results instead of throwing:
 
 ## Adapting for a real backend
 
-- Deploy your own LangGraph graph and set its URL and assistant ID.
+- Run the reference own server or deploy another compatible LangGraph backend, then set
+  its URL and assistant ID in the web configuration or Settings.
 - Keep the shared service token server-side only; never send it to the browser.
 - Add per-user quotas and rate limiting around uploads and agent calls.
 - Add retries, timeouts, and observability to attachment tools.

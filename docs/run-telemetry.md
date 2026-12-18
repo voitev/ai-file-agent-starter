@@ -9,14 +9,16 @@ model lab or an external log pipeline.
 
 ### Console output (default)
 
-`npm run dev:agent` writes one JSON object per line to stdout. Each line is one
-valid segment record; other agent logs may appear on separate lines, so select
-JSON lines when piping output.
+The agent writes one JSON object per line to stdout with either
+`npm --prefix apps/agent run start` (own Node server) or `npm run dev:agent`
+(LangGraph Dev alternative). Each record line is one valid segment record; other
+agent logs may appear on separate lines, so select JSON lines when piping
+output.
 
 ### JSONL file (opt-in)
 
 Add a path to `apps/agent/.env` (or pass the variable to the agent process) and
-restart `dev:agent`:
+restart the agent:
 
 ```dotenv
 RUN_TELEMETRY_JSONL_PATH=./.data/run-logs.jsonl
@@ -27,12 +29,12 @@ RUN_TELEMETRY_JSONL_PATH=./.data/run-logs.jsonl
 - Set `RUN_TELEMETRY_SINK=jsonl` for file-only output, `console` for
   stdout-only, `both` for both, or `off` to disable telemetry entirely.
 - The relative path is resolved from the agent working directory
-  (`apps/agent` when running `npm run dev:agent`); an absolute path also works.
+  (`apps/agent` for both start modes); an absolute path also works.
 - The parent directory is created lazily. The file is append-only and is never
   rotated, truncated or cleaned by the starter; manage retention yourself.
-- `.data/` is gitignored. On serverless/LangSmith deployments the local
-  filesystem is ephemeral — use console logs, an external log collector or a
-  lab sink there instead.
+- `.data/` is gitignored. On temporary container or serverless filesystems the
+  local filesystem is ephemeral — use console logs, an external log collector or
+  a lab sink there instead. JSONL works normally on the local own server.
 - Invalid telemetry env values fail at startup with `TelemetryConfigError`.
   `jsonl` and `both` require `RUN_TELEMETRY_JSONL_PATH`.
 

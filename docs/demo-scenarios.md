@@ -163,15 +163,15 @@ format, which is why the fixture is a BMP.
 
 | Symptom | Cause and fix |
 | --- | --- |
-| Agent says it cannot read the attachment | `FETCH_FILE_ALLOWED_ORIGINS` must list the chat origin (`http://127.0.0.1:3000`) and the agent must reach `NEXT_PUBLIC_APP_ORIGIN`. Restart `npm run dev:agent` after editing `.env` |
+| Agent says it cannot read the attachment | `FETCH_FILE_ALLOWED_ORIGINS` must list the chat origin (`http://127.0.0.1:3000`) and the agent must reach `NEXT_PUBLIC_APP_ORIGIN`. Restart the agent (`npm --prefix apps/agent run start`, or `dev:agent` in the alternative setup) after editing `.env` |
 | `401` from `/api/files/<id>` while the agent is reading | `AGENT_FILE_SERVICE_TOKEN` differs between `apps/web/.env.local` and `apps/agent/.env` |
 | Login returns `CONFIG_ERROR` | `ALLOWED_EMAILS`, `DEMO_PASSWORD_HASH` or `AUTH_SECRET` is missing. In `.env` files the bcrypt hash must escape `$` as `\$` |
 | Login returns `429` | Five failed attempts per email per 15 minutes; wait or use another allowlisted email |
-| UI shows "Could not load assistant metadata … Failed to fetch" | The browser cannot reach the agent: its origin is missing from `apps/agent/langgraph.json` → `http.cors.allow_origins`, or the agent is not running on port 2024 |
+| UI shows "Could not load assistant metadata … Failed to fetch" | The browser cannot reach the agent: its origin is missing from `AGENT_CORS_ORIGINS` (own server) or `apps/agent/langgraph.json` → `http.cors.allow_origins` (LangGraph Dev alternative), or the agent is not running on port 2024 |
 | `415` for a file that looks supported | The bytes do not match the format. A `.docx` must be a real Word package, not a renamed ZIP or XLSX |
 | `fetch_image` fails with "VISION_MODEL is not configured" | Set `VISION_MODEL` in `apps/agent/.env` |
 | `fetch_audio` fails | `AUDIO_TRANSCRIPTION_MODEL` is required; the audio must be one of the supported formats |
-| Upload fails on a hosted deployment only | Serverless request body limits are lower than local ones; see stage 7 in the plan |
+| Upload fails on a hosted deployment only | Serverless request body limits are lower than local ones; public deployment is out of scope for the local SQLite MVP |
 
 ## Acceptance checklist
 

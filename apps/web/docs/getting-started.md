@@ -60,10 +60,15 @@ cp apps/agent/.env.example apps/agent/.env
 # set OPENROUTER_API_KEY, FETCH_FILE_ALLOWED_ORIGINS=http://127.0.0.1:3000,
 # VISION_MODEL, AUDIO_TRANSCRIPTION_MODEL and the shared AGENT_FILE_SERVICE_TOKEN
 npm --prefix apps/agent ci
-npm run dev:agent
+npm --prefix apps/agent run start
 ```
 
-The agent listens on `http://127.0.0.1:2024` and exposes the graph `agent`.
+The own Node server listens on `http://127.0.0.1:2024`, exposes the graph
+`agent`, and stores threads and checkpoints in
+`apps/agent/.agent_data/agent.sqlite`. It does not require LangSmith or a paid
+Agent Server plan. `npm run dev:agent` remains available as the LangGraph Dev
+alternative. For configuration, state reset, security and troubleshooting, see
+the monorepo guide `docs/agent-hosting.md`.
 
 If you use a different backend, point `NEXT_PUBLIC_LANGGRAPH_API_URL` (or the Settings
 dialog) at it instead.
@@ -126,6 +131,9 @@ every request. Re-check `.env.local` and restart the dev server.
 - Make sure the agent is running and printed its API URL.
 - Check the deployment URL in Settings.
 - The frontend and backend must both be reachable from the browser.
+- If you started `npm --prefix apps/agent run start` and got an ownership
+  error, another process still owns the SQLite file; stop it or use a different
+  `AGENT_DATA_DIR`.
 
 ### Wrong assistant ID
 
@@ -134,9 +142,10 @@ exactly `agent` unless you deployed a graph with a different ID.
 
 ### CORS errors
 
-The reference agent allows the origins listed in its `langgraph.json` /
-`FETCH_FILE_ALLOWED_ORIGINS`. If you use a different origin, add it there and restart
-the agent.
+The reference own server allows the origins in `AGENT_CORS_ORIGINS`, and
+attachment downloads use `FETCH_FILE_ALLOWED_ORIGINS`. The LangGraph Dev
+alternative uses `langgraph.json` for CORS. If you use a different origin, add
+it to the right place and restart the agent.
 
 ### `localhost` vs `127.0.0.1`
 

@@ -18,10 +18,12 @@ the repository documents only capabilities that were verified.
   adapter.
 - **Upload size follows the hosting request limit.** On Vercel that is lower than the
   local defaults; direct-to-Blob uploads are not implemented.
-- **The LangSmith API key is stored in the browser** when entered in Settings. Use a
-  short-lived development key.
-- **The browser talks to the LangGraph deployment directly.** Login gates the UI and
-  file access, not the agent endpoint; a server-side proxy is future work.
+- **The optional LangSmith API key is stored in the browser** when entered in
+  Settings. It is not needed for the local own server; use a short-lived development
+  key only if you explicitly connect a remote LangSmith deployment.
+- **The browser talks to the agent directly.** Login gates the UI and file access,
+  not the agent endpoint. The reference own server is loopback-only by default and
+  has no built-in authentication; a server-side proxy is future work.
 - **Duplicate same-name tool calls in one interrupt are ambiguous.** The UI matches
   action requests to tool calls by tool name, not `tool_call_id`.
 - **The per-request usage summary is not a run history.** It is derived in the
@@ -45,7 +47,7 @@ the repository documents only capabilities that were verified.
 
 - Additional storage adapters (S3, R2, Supabase Storage) and a retention job.
 - Per-user passwords, roles, and quotas.
-- Server-side proxy for the LangGraph deployment.
+- Server-side authenticating proxy for the agent endpoint.
 - Direct-to-Blob uploads for large files.
 - Playwright E2E tests for the demo scenarios.
 - Debug step mode in the UI.

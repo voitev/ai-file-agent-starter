@@ -1,7 +1,8 @@
 # Configuration
 
 The frontend can be configured with `NEXT_PUBLIC_*` defaults and with the Settings
-dialog. The bundled demo backend has its own `.env`.
+dialog. The bundled demo backend is the own Node server in `apps/agent` with SQLite
+state and its own `.env`; it needs no LangSmith key.
 
 ## Precedence
 
@@ -15,25 +16,25 @@ dialog. The bundled demo backend has its own `.env`.
 
 Copy `.env.example` to `.env.local` if you want non-default values.
 
-| Variable                             | Default                 | Exposed to browser | Purpose                                        |
-| ------------------------------------ | ----------------------- | ------------------ | ---------------------------------------------- |
-| `NEXT_PUBLIC_LANGGRAPH_API_URL`      | `http://127.0.0.1:2024` | yes                | LangGraph deployment URL                       |
-| `NEXT_PUBLIC_LANGGRAPH_ASSISTANT_ID` | `agent`                 | yes                | Graph name or deployed assistant UUID          |
-| `NEXT_PUBLIC_LANGSMITH_API_KEY`      | empty                   | yes                | Optional LangSmith API key                     |
-| `NEXT_PUBLIC_APP_ORIGIN`             | `http://127.0.0.1:3000` | yes                | Absolute origin used in attachment `fetchUrl`  |
-| `NEXT_PUBLIC_AGENT_MODEL_PROFILES`   | empty                   | yes                | Profile ids for the new-thread picker          |
-| `STORAGE_DRIVER`                     | `local`                 | no                 | Attachment storage: `local` or `vercel-blob`   |
-| `BLOB_READ_WRITE_TOKEN`              | empty                   | no                 | Required for `vercel-blob`; server-side only   |
-| `UPLOAD_DIR`                         | `.data/uploads`         | no                 | Local attachment storage directory             |
-| `MAX_IMAGE_UPLOAD_BYTES`             | `10485760` (10 MB)      | no                 | Image upload limit                             |
-| `MAX_AUDIO_UPLOAD_BYTES`             | `10485760` (10 MB)      | no                 | Audio upload limit                             |
-| `MAX_PDF_UPLOAD_BYTES`               | `26214400` (25 MB)      | no                 | PDF upload limit                               |
-| `MAX_DOCUMENT_UPLOAD_BYTES`          | `26214400` (25 MB)      | no                 | Word (.docx) upload limit                      |
-| `MAX_TEXT_UPLOAD_BYTES`              | `1048576` (1 MB)        | no                 | Text-like upload limit                         |
-| `ALLOWED_EMAILS`                     | empty (required)        | no                 | Comma-separated allowlist for sign-in          |
-| `DEMO_PASSWORD_HASH`                 | empty (required)        | no                 | bcrypt hash of the shared demo password        |
-| `AUTH_SECRET`                        | empty (required)        | no                 | HS256 key for the session JWT (32+ characters) |
-| `AGENT_FILE_SERVICE_TOKEN`           | empty                   | no                 | Shared secret the agent uses to read files     |
+| Variable                             | Default                 | Exposed to browser | Purpose                                                                  |
+| ------------------------------------ | ----------------------- | ------------------ | ------------------------------------------------------------------------ |
+| `NEXT_PUBLIC_LANGGRAPH_API_URL`      | `http://127.0.0.1:2024` | yes                | LangGraph deployment URL                                                 |
+| `NEXT_PUBLIC_LANGGRAPH_ASSISTANT_ID` | `agent`                 | yes                | Graph name or deployed assistant UUID                                    |
+| `NEXT_PUBLIC_LANGSMITH_API_KEY`      | empty                   | yes                | Optional; only for a remote LangSmith/Agent Server, not the local server |
+| `NEXT_PUBLIC_APP_ORIGIN`             | `http://127.0.0.1:3000` | yes                | Absolute origin used in attachment `fetchUrl`                            |
+| `NEXT_PUBLIC_AGENT_MODEL_PROFILES`   | empty                   | yes                | Profile ids for the new-thread picker                                    |
+| `STORAGE_DRIVER`                     | `local`                 | no                 | Attachment storage: `local` or `vercel-blob`                             |
+| `BLOB_READ_WRITE_TOKEN`              | empty                   | no                 | Required for `vercel-blob`; server-side only                             |
+| `UPLOAD_DIR`                         | `.data/uploads`         | no                 | Local attachment storage directory                                       |
+| `MAX_IMAGE_UPLOAD_BYTES`             | `10485760` (10 MB)      | no                 | Image upload limit                                                       |
+| `MAX_AUDIO_UPLOAD_BYTES`             | `10485760` (10 MB)      | no                 | Audio upload limit                                                       |
+| `MAX_PDF_UPLOAD_BYTES`               | `26214400` (25 MB)      | no                 | PDF upload limit                                                         |
+| `MAX_DOCUMENT_UPLOAD_BYTES`          | `26214400` (25 MB)      | no                 | Word (.docx) upload limit                                                |
+| `MAX_TEXT_UPLOAD_BYTES`              | `1048576` (1 MB)        | no                 | Text-like upload limit                                                   |
+| `ALLOWED_EMAILS`                     | empty (required)        | no                 | Comma-separated allowlist for sign-in                                    |
+| `DEMO_PASSWORD_HASH`                 | empty (required)        | no                 | bcrypt hash of the shared demo password                                  |
+| `AUTH_SECRET`                        | empty (required)        | no                 | HS256 key for the session JWT (32+ characters)                           |
+| `AGENT_FILE_SERVICE_TOKEN`           | empty                   | no                 | Shared secret the agent uses to read files                               |
 
 Notes:
 
@@ -89,15 +90,21 @@ Notes:
 - Login throttling is best-effort and in-memory (5 failures per email per 15
   minutes). On serverless each instance keeps its own counter, so it slows brute
   force without being a distributed guarantee.
-- The browser still talks to LangGraph directly; the login page gates the UI and
-  file access, not the agent deployment itself (hardening for that is stage 7).
+- The browser still talks to the agent directly; the login page gates the UI and
+  file access, not the agent endpoint. The own server is loopback-only by default
+  and has no built-in authentication; put it behind a trusted proxy before remote
+  exposure.
 
 ## Agent backend environment
 
 The agent lives in `apps/agent` (monorepo sibling). Its `.env` holds
 `OPENROUTER_API_KEY`, model ids, `FETCH_FILE_ALLOWED_ORIGINS`, attachment limits,
-telemetry settings, and `AGENT_FILE_SERVICE_TOKEN`. See `apps/agent/.env.example`
-and `apps/agent/README.md` for the full list.
+telemetry settings and `AGENT_FILE_SERVICE_TOKEN`. The own Node server also uses
+`AGENT_HOST`, `AGENT_PORT`, `AGENT_STORAGE`, `AGENT_DATA_DIR`,
+`AGENT_SQLITE_PATH`, `AGENT_CORS_ORIGINS` and `AGENT_GRAPH_ID`; the default state
+is `apps/agent/.agent_data/agent.sqlite`. See `apps/agent/.env.example`,
+`apps/agent/README.md` and `docs/agent-hosting.md` for the full list and
+operations.
 
 ### Run telemetry
 
@@ -119,11 +126,12 @@ even after redaction; use it only for temporary debugging.
 
 Setting only `RUN_TELEMETRY_JSONL_PATH` enables both console and JSONL;
 `jsonl` and `both` require the path, invalid values fail at startup, and env
-values are read when the agent starts (restart `dev:agent`). JSONL paths are
-resolved from `apps/agent`, the parent directory is created lazily, and the file
-is never rotated or truncated. JSONL logs are local files on the agent host and
-are ephemeral on serverless/LangSmith deployments. The web app does not read the
-sinks; the usage summary needs no configuration and writes no state.
+values are read when the agent starts (restart the agent after changing them).
+JSONL paths are resolved from `apps/agent`, the parent directory is created
+lazily, and the file is never rotated or truncated. JSONL logs are local files on
+the agent host and are ephemeral on serverless or temporary container
+filesystems. The web app does not read the sinks; the usage summary needs no
+configuration and writes no state.
 
 Example:
 
@@ -147,7 +155,7 @@ The Settings dialog stores:
 
 - deployment URL;
 - assistant ID;
-- optional LangSmith API key.
+- optional LangSmith API key (not needed for the local own server).
 
 To reset the UI configuration, clear the `deep-agent-config` key in browser
 `localStorage` (for example, in DevTools → Application → Local Storage), then reload.
@@ -169,9 +177,9 @@ current graph uses the `agent` role for chat), `transcription` =
 `qwen/qwen3-asr-1.7b`. Model env vars affect only `default`.
 
 - **Quick change:** set `AGENT_MODEL` / `STRUCTURED_MODEL` / `VISION_MODEL` /
-  `AUDIO_TRANSCRIPTION_MODEL` in `apps/agent/.env` and restart `dev:agent`.
+  `AUDIO_TRANSCRIPTION_MODEL` in `apps/agent/.env` and restart the agent.
 - **Named profile:** set `AGENT_MODEL_PROFILE=example` in `apps/agent/.env` and
-  restart `dev:agent`. The named profile is stored on the thread at its first
+  restart the agent. The named profile is stored on the thread at its first
   run, together with the resolved models for all roles (including
   vision/transcription used by attachment tools). Existing threads keep the
   profile they were created with; create a new thread to switch.

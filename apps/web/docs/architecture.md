@@ -1,15 +1,18 @@
 # Architecture
 
 This document describes how the Next.js chat UI talks to a LangGraph/DeepAgents
-deployment and where the frontend/backend boundary is.
+backend and where the frontend/backend boundary is.
 
 ## Overview
 
 - The frontend is a standalone Next.js 16 / React 19 application. Page code is
   client-side (`"use client"`); server code exists only for auth and attachment
   storage.
-- The agent backend is a separate LangGraph deployment. In the starter monorepo it is
-  `apps/agent`; any deployment with a `messages` channel works.
+- The reference backend is `apps/agent`, run by default as an own Node process with
+  SQLite state (`npm --prefix apps/agent run start`). It embeds the official
+  experimental LangGraph server routes and exposes the same SDK protocol; no
+  LangSmith service or Agent Server subscription is required. Any compatible
+  LangGraph deployment with a `messages` channel still works.
 - The UI never sends attachment binaries to LangGraph. Files are uploaded to the
   Next.js app and referenced from the human message as a text block.
 - Runtime configuration is stored in browser `localStorage` under
@@ -50,7 +53,7 @@ that emits them.
 ## Frontend and backend boundary
 
 - `ClientProvider` creates the SDK `Client` from the current deployment URL and the
-  optional LangSmith API key.
+  optional LangSmith API key (unused by the local own server).
 - `useChat` calls `useStream` with the active assistant ID, the current thread ID,
   `reconnectOnMount`, and `fetchStateHistory`.
 - `useThreads` creates its own SDK `Client` from saved configuration for SWR. If you
@@ -66,9 +69,11 @@ UUID. The app branches on this:
 
 - **UUID**: fetch the assistant directly and filter threads by the `assistant_id`
   metadata.
-- **Graph name**: search assistants by graph ID and use the default one. Local
-  `langgraphjs dev` graphs do not set `assistant_id` thread metadata, so the thread
-  list is not filtered by that field.
+- **Graph name**: search assistants by graph ID and use the default one. The
+  reference own server exposes a read-only assistant catalog from its graph
+  registry and stores `assistant_id`/`graph_id` metadata on threads. Local
+  `langgraphjs dev` graphs do not set that metadata, so the thread list is not
+  filtered by that field there.
 
 URL state is managed with `nuqs`: `threadId`, `sidebar`, and `assistantId`. Keep
 `NuqsAdapter` in `src/app/layout.tsx` and the page's `Suspense` wrapper.
@@ -167,6 +172,19 @@ See [file-handling.md](file-handling.md) and [backend-contract.md](backend-contr
 - PDF text extraction with a page-range confirmation for large documents;
 - DOCX extraction with mammoth; text extraction with strict UTF-8;
 - no filesystem access to the host: attachments are read over HTTP only.
+
+## Hosting
+
+The own Node server composes the official `createEmbedServer` with the official
+SQLite checkpointer and app-owned thread/run metadata. It adds assistant
+discovery, status-aware thread search and CORS, and runs on loopback by default.
+One process owns the SQLite database; runs are in-process and are not replayed
+after a restart. The endpoint has no built-in authentication and must be behind
+a proxy if exposed remotely. PostgreSQL, a shared run queue and Docker are
+deferred. Operations are documented in `docs/agent-hosting.md` in the monorepo;
+the wire contract itself is unchanged.
+
+See [backend-contract.md](backend-contract.md) for the SDK surface the UI uses.
 
 ## Configuration
 

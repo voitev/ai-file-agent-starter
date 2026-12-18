@@ -34,8 +34,9 @@ planned to close. This is the single roadmap for the starter.
 - **Run telemetry is local and has no in-app viewer.** The starter emits
   structured JSON on stdout by default and can opt into an append-only JSONL
   file (`RUN_TELEMETRY_JSONL_PATH`), but keeps no run history, rotation or
-  cleanup. On serverless/LangSmith deployments the local filesystem is
-  ephemeral; external log collection is the operator's/lab's job. The compact
+  cleanup. On temporary container or serverless filesystems the local
+  filesystem is ephemeral; external log collection is the operator's/lab's
+  job. The compact
   per-request usage summary (D1) is now derived in the web UI from already
   loaded messages (no extra storage); the build-time profile picker (D2) is
   web-only and sends no context unless a named profile is explicitly chosen.
@@ -56,66 +57,45 @@ planned to close. This is the single roadmap for the starter.
 | Storage            | Supabase Storage (plus Supabase Auth/Postgres), Cloudflare R2 or S3 behind the same `FileStorage` interface; direct-to-Blob uploads for large files; retention/cleanup job by object age; an antivirus hook before `save()`                                                                                                                                                                                                                                                                                       |
 | Auth               | Per-user password hashes instead of one shared password; tester/admin roles; Auth.js or Supabase Auth with a user table; per-user quotas                                                                                                                                                                                                                                                                                                                                                                          |
 | File types         | XLSX (`fetch_spreadsheet`), PPTX; video preview/frames only, no transcription. DOCX and MD are already in the MVP                                                                                                                                                                                                                                                                                                                                                                                                 |
-| Agent hosting      | Leave LangSmith / hosted Agent Server behind a replaceable boundary, without choosing a host, database or repository yet: keep the static DeepAgents graph and persisted graph state as the source of truth; add a transport-neutral agent API (standard UI-stream protocol, with AG-UI as the leading candidate, plus a thin own threads API); use a pluggable LangGraph checkpointer; put an auth/proxy boundary in front of the agent. Detailed direction below; tracing to self-hosted Langfuse/OpenTelemetry |
+| Agent hosting      | **SQLite MVP implemented:** own Node server, official embed routes, SQLite checkpointer and thread/run metadata, no LangSmith service, unchanged web SDK protocol. Deferred: PostgreSQL adapter, shared queue/multi-worker execution, authenticating proxy boundary, Docker packaging, retention/TTL and self-hosted tracing (Langfuse/OpenTelemetry) |
 | Agent              | Domain sub-agents, a HITL tool that confirms before reading large files, structured outputs                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | Models & providers | **v1 implemented:** server-side registry with named profiles, env/model precedence, per-thread profile selection and runtime model swap (A/B). **D2 picker implemented web-only** from `NEXT_PUBLIC_AGENT_MODEL_PROFILES`. Next: public allowlist route/provider catalog, provider adapters beyond OpenRouter, per-role overrides                                                                                                                                                                                 |
 | Run telemetry      | **v1 implemented:** versioned segment contract, per-run events/usage/tools/HITL, console JSON and opt-in JSONL sinks, `preview` default and secret/base64 redaction (C). **D1 implemented:** compact per-request usage line in chat (model, tokens, wall-clock time, tool-call counts), derived web-side from loaded messages. Next: external/lab sinks, rotation/retention outside the starter, deployed endpoint verification                                                                                   |
 | Quality            | Playwright E2E for the demo scenarios; upload tests in CI for both apps                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 
-## Agent hosting direction (idea, not scheduled)
+## Agent hosting — SQLite MVP implemented, hardening deferred
 
-Goal: remove the runtime dependency on LangSmith / LangGraph Agent
-Server without locking the starter to a hosting provider, a database
-product, or a single repository layout. This is a direction, not an
-approved design.
+The starter now runs the agent in its own Node process without LangSmith or
+LangGraph Agent Server. `npm --prefix apps/agent run start` composes the
+official embeddable server routes with the official SQLite checkpointer and
+app-owned thread/run metadata. The existing `apps/web` SDK protocol, DeepAgents
+graph, model profiles, HITL payloads and telemetry contracts are unchanged.
+See [Using and hosting the agent](agent-hosting.md) for setup and operations.
 
-- **Graph stays the contract.** Keep the static graph exported from
-  `apps/agent` (`langgraph.json`, graph id `agent`), the existing tools,
-  ports and composition root, the graph-level HITL payloads
-  (`actionRequests`, `reviewConfigs`, `editedAction`) and the model
-  profile stored in persisted graph state (see the model-config and
-  telemetry plan). Transport, protocol and hosting code stay outside
-  the graph.
-- **Standard UI transport.** Evaluate a standard agent-to-UI streaming
-  protocol instead of inventing a custom SSE schema; AG-UI is the
-  leading candidate (event stream, state snapshots/deltas, interrupt
-  outcome and resume). The exact protocol and version are chosen by a
-  spike, not committed here. Graph-level HITL resume semantics must not
-  change.
-- **Threads API is app-owned.** Listing, creating, renaming and deleting
-  threads plus updating thread state stay behind a thin API; no specific
-  web framework or storage schema is fixed. Thread metadata and
-  checkpoints share one ownership boundary so deletion and cleanup stay
-  consistent.
-- **Persistence is pluggable.** Use a LangGraph checkpointer behind
-  configuration (in-memory locally, a durable saver in production); no
-  database vendor is chosen. Migration/setup and retention/TTL are
-  deployment concerns.
-- **Hosting is undecided.** The target must support SSE streaming and
-  long-running work (audio transcription can take up to 120 s, plus
-  multi-step runs). Serverless limits are evaluated per target; an
-  always-on container, a serverless platform, or a separate service are
-  all open options.
-- **Separate repository is an option.** The agent API/service, or only
-  its transport/auth layer, may move to a separate repository. Keep
-  `apps/agent` usable as a library/package that does not depend on
-  `apps/web` or on a particular host; the graph/composition-root
-  interface is the boundary.
-- **Security boundary.** The agent endpoint must not be reachable by the
-  browser without authentication or a server proxy, regardless of the
-  chosen host.
-- **Frontend compatibility.** Keep the existing chat components working
-  through a transport adapter over their current state shape; avoid
-  rewriting UI components unless a spike proves it unavoidable.
-- **Model/telemetry contract (v1 complete).** The model registry,
-  per-thread profile selection and run telemetry are implemented in
-  `apps/agent` (A+B+C+E; see the
-  [telemetry usage guide](run-telemetry.md)) and kept
-  transport-independent; hosting work builds on them without changing
-  their contracts.
+Implemented boundaries:
 
-Open decisions (deliberately not fixed): protocol choice, hosting
-provider, database product, repository layout, auth token format.
+- **Graph stays the contract.** `apps/agent` still exports the static graph
+  (`langgraph.json`, id `agent`); transport and persistence stay outside it.
+- **Thread/run metadata is app-owned.** Assistant discovery is read-only from
+  the graph registry; thread create/get/update/delete/search and status
+  projection are implemented for the UI. Deletion removes checkpoints too.
+- **SQLite is the implemented store.** Checkpoints use the official
+  `SqliteSaver`; threads and run status use an app-owned SQLite repository.
+  One process owns one database via a lock file.
+- **Runs are in-process.** Active runs become errors on restart and are not
+  replayed; interrupted threads remain resumable.
+- **Security is still a boundary, not a feature.** The agent endpoint has no
+  built-in auth and binds loopback by default. Any remote exposure needs an
+  authenticating proxy and TLS.
+
+Deferred and still open:
+
+- PostgreSQL adapter behind the same persistence boundary;
+- shared run queue/worker model for multiple processes (SQLite must not scale
+  horizontally);
+- public authentication/proxy setup and rate limiting;
+- Docker packaging, mounted state volume and native-addon verification;
+- retention/cleanup/TTL and self-hosted tracing (Langfuse/OpenTelemetry).
 
 ## Follow-up designs
 
@@ -125,9 +105,9 @@ provider, database product, repository layout, auth token format.
   derived from loaded messages). D2 picker is implemented web-only (static env
   allowlist, locked per thread). Deferred: public profile allowlist route and
   provider catalog.
-- Agent hosting direction (see above) — starting point for the
-  transport, persistence and hosting discussion; no implementation plan
-  or host is committed.
+- Agent hosting — SQLite MVP implemented (own Node server, unchanged UI
+  protocol); PostgreSQL, queue/multi-worker, proxy auth and Docker remain
+  deferred. See [Using and hosting the agent](agent-hosting.md).
 - [Model Lab — idea and architecture](model-lab-idea.md) — separate module
   consuming the starter's model registry and run logs to store traces, view
   them and compare branches/models.

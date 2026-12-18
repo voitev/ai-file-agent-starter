@@ -146,7 +146,7 @@ RUN_TELEMETRY_CONTENT_MODE=preview
 tail -f apps/agent/.data/run-logs.jsonl | jq .
 ```
 
-See [Run telemetry: how to use it](../../../docs/run-telemetry.md) for record
+See [Run telemetry: how to use it](https://github.com/voitev/ai-file-agent-starter/blob/main/docs/run-telemetry.md) for record
 fields, event types, `jq` recipes, HITL segments and redaction details.
 
 ## Settings dialog

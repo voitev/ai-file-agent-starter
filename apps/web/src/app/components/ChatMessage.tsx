@@ -33,6 +33,7 @@ interface ChatMessageProps {
   stream?: any;
   onResumeInterrupt?: (value: any) => void;
   graphId?: string;
+  usageSummary?: string;
 }
 
 export const ChatMessage = React.memo<ChatMessageProps>(
@@ -46,6 +47,7 @@ export const ChatMessage = React.memo<ChatMessageProps>(
     stream,
     onResumeInterrupt,
     graphId,
+    usageSummary,
   }) => {
     const isUser = message.type === "human";
     const messageContent = getDisplayTextFromMessageContent(message.content);
@@ -250,6 +252,15 @@ export const ChatMessage = React.memo<ChatMessageProps>(
               ))}
             </div>
           )}
+          {!isUser && usageSummary ? (
+            <div
+              className="mt-2 max-w-full break-words text-xs tabular-nums text-[color:var(--color-text-tertiary)]"
+              title="Usage summary for this request"
+              aria-label={`Usage summary: ${usageSummary}`}
+            >
+              {usageSummary}
+            </div>
+          ) : null}
         </div>
       </div>
     );

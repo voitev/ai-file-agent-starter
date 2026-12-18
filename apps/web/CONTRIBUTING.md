@@ -25,12 +25,13 @@ pnpm lint:fix
 pnpm format
 pnpm format:check
 pnpm typecheck
-pnpm test             # vitest: uploads and auth
+pnpm test             # vitest: uploads, auth, usage summary
 pnpm verify           # format:check, lint, typecheck, test, build
 ```
 
-Automated tests cover `src/lib/uploads` and `src/lib/auth`. Route handlers and
-`proxy.ts` are covered by runtime smoke checks. End-to-end demo checks are the six
+Automated tests cover `src/lib/uploads`, `src/lib/auth` and
+`src/lib/usage-summary`. Route handlers and `proxy.ts` are covered by runtime
+smoke checks. End-to-end demo checks are the six
 scenarios in the starter repository's `docs/demo-scenarios.md`.
 
 ## Project structure
@@ -39,6 +40,7 @@ scenarios in the starter repository's `docs/demo-scenarios.md`.
 - `src/components/ui` — shadcn-generated primitives.
 - `src/lib/uploads` — attachment types, upload client, storage adapters.
 - `src/lib/auth` — allowlist, session, rate limiting, service token.
+- `src/lib/usage-summary` — pure per-request usage aggregation and formatting.
 - `src/proxy.ts` — route gate (Next 16 renamed middleware to proxy).
 - `docs/` — public documentation.
 

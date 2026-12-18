@@ -21,6 +21,7 @@ Copy `.env.example` to `.env.local` if you want non-default values.
 | `NEXT_PUBLIC_LANGGRAPH_ASSISTANT_ID` | `agent`                 | yes                | Graph name or deployed assistant UUID          |
 | `NEXT_PUBLIC_LANGSMITH_API_KEY`      | empty                   | yes                | Optional LangSmith API key                     |
 | `NEXT_PUBLIC_APP_ORIGIN`             | `http://127.0.0.1:3000` | yes                | Absolute origin used in attachment `fetchUrl`  |
+| `NEXT_PUBLIC_AGENT_MODEL_PROFILES`   | empty                   | yes                | Profile ids for the new-thread picker          |
 | `STORAGE_DRIVER`                     | `local`                 | no                 | Attachment storage: `local` or `vercel-blob`   |
 | `BLOB_READ_WRITE_TOKEN`              | empty                   | no                 | Required for `vercel-blob`; server-side only   |
 | `UPLOAD_DIR`                         | `.data/uploads`         | no                 | Local attachment storage directory             |
@@ -39,6 +40,15 @@ Notes:
 - `NEXT_PUBLIC_LANGGRAPH_API_URL` and `NEXT_PUBLIC_LANGGRAPH_ASSISTANT_ID` must both be
   set for the environment defaults to work. Otherwise the Settings dialog opens on
   first load.
+- `NEXT_PUBLIC_AGENT_MODEL_PROFILES` is a build-time comma-separated allowlist of
+  agent profile ids. Empty or whitespace hides the picker and preserves the
+  current composer. With profiles, new threads offer "Default (server)" plus the
+  allowlisted ids; a named choice is sent as `context.requestedProfile` only on
+  the first message and is read-only afterwards. Restart/rebuild `dev:web` after
+  changing the value. The agent registry remains authoritative: unknown or
+  disabled profiles are rejected by the agent and shown in the existing error
+  banner. A future agent endpoint or provider catalog can replace the source
+  behind the same `ProfileCatalogSource` port without changing the UI.
 - `NEXT_PUBLIC_APP_ORIGIN` is only needed when the agent process cannot reach the
   browser origin (for example, when the agent runs in Docker or WSL). The bundled demo
   does not read attachments, but the frontend still builds `fetchUrl` values.
@@ -92,7 +102,8 @@ and `apps/agent/README.md` for the full list.
 ### Run telemetry
 
 The agent emits one structured JSON telemetry line per run segment. It is
-configured only through `apps/agent/.env` (the web UI has no telemetry UI in v1):
+configured only through `apps/agent/.env`; the web UI has no full telemetry
+viewer, but it derives a compact usage line from messages the chat already has:
 
 | Variable                      | Default   | Purpose                                                                                                                     |
 | ----------------------------- | --------- | --------------------------------------------------------------------------------------------------------------------------- |
@@ -111,8 +122,8 @@ Setting only `RUN_TELEMETRY_JSONL_PATH` enables both console and JSONL;
 values are read when the agent starts (restart `dev:agent`). JSONL paths are
 resolved from `apps/agent`, the parent directory is created lazily, and the file
 is never rotated or truncated. JSONL logs are local files on the agent host and
-are ephemeral on serverless/LangSmith deployments. The web app does not read or
-display telemetry in v1.
+are ephemeral on serverless/LangSmith deployments. The web app does not read the
+sinks; the usage summary needs no configuration and writes no state.
 
 Example:
 

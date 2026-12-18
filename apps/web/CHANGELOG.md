@@ -2,6 +2,17 @@
 
 All notable changes to this starter template are documented here.
 
+## Unreleased
+
+- feat: optional model-profile picker on new threads from the build-time
+  `NEXT_PUBLIC_AGENT_MODEL_PROFILES` allowlist. "Default (server)" keeps the
+  agent default; a named choice is sent once as `context.requestedProfile` and
+  is locked to the thread afterwards. Hidden when the env is empty.
+- feat: compact per-request usage summary under assistant messages (model,
+  tokens, wall-clock time, tool-call counts), derived from messages the chat
+  already has. No cross-run comparison; `n/a` when the provider omits usage;
+  time includes network, tools and HITL wait; errors use the stream banner.
+
 ## v0.1.0
 
 Initial public starter.

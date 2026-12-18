@@ -14,6 +14,10 @@ separate LangGraph deployment; this repository contains only the frontend.
 - Streaming chat with a thread list and history.
 - DeepAgents state: `todos` and `files`.
 - Tool calls and subagents rendered in the chat.
+- Compact per-request usage line under the assistant answer (model, tokens,
+  wall-clock time, tool-call counts).
+- Optional model-profile picker on new threads from a build-time allowlist;
+  the chosen profile is locked to the thread afterwards.
 - HITL approval cards with approve, edit, reject, and resume after reload.
 - Attachment upload for images, audio, PDF, DOCX, and text-like files, validated on
   the server by magic bytes.
@@ -81,13 +85,14 @@ and keep `AGENT_FILE_SERVICE_TOKEN` identical on both sides.
 pnpm format:check
 pnpm lint
 pnpm typecheck
-pnpm test            # vitest: uploads, auth, session, rate limit
+pnpm test            # vitest: uploads, auth, usage summary, model profiles, session, rate limit
 pnpm verify          # all of the above plus build
 ```
 
-Automated tests cover `src/lib/uploads` and `src/lib/auth`. Modules that import
-`next/*` (route handlers, `proxy.ts`) are covered by runtime smoke checks, not by unit
-tests.
+Automated tests cover `src/lib/uploads`, `src/lib/auth`, `src/lib/usage-summary`
+and `src/lib/model-profiles` (pure helpers). Modules that import `next/*` (route
+handlers, `proxy.ts`) are covered
+by runtime smoke checks, not by unit tests.
 
 ## Documentation
 
@@ -110,6 +115,9 @@ tests.
   access, not the agent endpoint.
 - The optional LangSmith API key is stored in the browser when entered in Settings.
 - Duplicate same-name tool calls in one interrupt are ambiguous.
+- The usage summary is derived per request from loaded messages: no run comparison,
+  wall-clock time includes network/tools/HITL wait, missing token data shows `n/a`,
+  and errors use the stream banner only.
 
 See [docs/roadmap.md](docs/roadmap.md) for the full list.
 

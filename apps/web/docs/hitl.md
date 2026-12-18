@@ -103,6 +103,8 @@ installed version.
   Duplicate same-name tool calls in one interrupt are ambiguous.
 - The current UI does not expose the `respond` decision, even if the backend allows it.
 - Approval cards are shown only for the last message in a thread.
+- A paused request without a final assistant message has no usage summary;
+  errors are shown by the stream error banner, not in the summary.
 
 ## Example scenario
 

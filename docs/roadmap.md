@@ -36,7 +36,14 @@ planned to close. This is the single roadmap for the starter.
   file (`RUN_TELEMETRY_JSONL_PATH`), but keeps no run history, rotation or
   cleanup. On serverless/LangSmith deployments the local filesystem is
   ephemeral; external log collection is the operator's/lab's job. The compact
-  usage summary (D1) and profile picker (D2) are deferred.
+  per-request usage summary (D1) is now derived in the web UI from already
+  loaded messages (no extra storage); the build-time profile picker (D2) is
+  web-only and sends no context unless a named profile is explicitly chosen.
+- **The in-chat usage summary is not a run history.** It is derived web-side
+  per user request from loaded messages; time is wall-clock (network, tools and
+  HITL wait included), absent provider usage renders `n/a`, tool tokens from
+  vision/transcription calls are excluded, and errors stay in the stream
+  banner. There is no cross-run comparison, cost or status flag.
 - **Telemetry redaction is best-effort and pattern-based.** Known API key,
   auth/cookie/service-token, query-secret and base64 shapes are redacted before
   writing, `preview` is the default content mode, and `full` is explicit opt-in;
@@ -44,16 +51,16 @@ planned to close. This is the single roadmap for the starter.
 
 ## Extension matrix
 
-| Area | Next steps |
-| --- | --- |
-| Storage | Supabase Storage (plus Supabase Auth/Postgres), Cloudflare R2 or S3 behind the same `FileStorage` interface; direct-to-Blob uploads for large files; retention/cleanup job by object age; an antivirus hook before `save()` |
-| Auth | Per-user password hashes instead of one shared password; tester/admin roles; Auth.js or Supabase Auth with a user table; per-user quotas |
-| File types | XLSX (`fetch_spreadsheet`), PPTX; video preview/frames only, no transcription. DOCX and MD are already in the MVP |
-| Agent hosting | Leave LangSmith / hosted Agent Server behind a replaceable boundary, without choosing a host, database or repository yet: keep the static DeepAgents graph and persisted graph state as the source of truth; add a transport-neutral agent API (standard UI-stream protocol, with AG-UI as the leading candidate, plus a thin own threads API); use a pluggable LangGraph checkpointer; put an auth/proxy boundary in front of the agent. Detailed direction below; tracing to self-hosted Langfuse/OpenTelemetry |
-| Agent | Domain sub-agents, a HITL tool that confirms before reading large files, structured outputs |
-| Models & providers | **v1 implemented:** server-side registry with named profiles, env/model precedence, per-thread profile selection and runtime model swap (A/B). Next: in-UI profile picker (D2) and public allowlist route, provider adapters beyond OpenRouter, per-role overrides |
-| Run telemetry | **v1 implemented:** versioned segment contract, per-run events/usage/tools/HITL, console JSON and opt-in JSONL sinks, `preview` default and secret/base64 redaction (C). Next: compact usage summary UI (D1), external/lab sinks, rotation/retention outside the starter, deployed endpoint verification |
-| Quality | Playwright E2E for the demo scenarios; upload tests in CI for both apps |
+| Area               | Next steps                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Storage            | Supabase Storage (plus Supabase Auth/Postgres), Cloudflare R2 or S3 behind the same `FileStorage` interface; direct-to-Blob uploads for large files; retention/cleanup job by object age; an antivirus hook before `save()`                                                                                                                                                                                                                                                                                       |
+| Auth               | Per-user password hashes instead of one shared password; tester/admin roles; Auth.js or Supabase Auth with a user table; per-user quotas                                                                                                                                                                                                                                                                                                                                                                          |
+| File types         | XLSX (`fetch_spreadsheet`), PPTX; video preview/frames only, no transcription. DOCX and MD are already in the MVP                                                                                                                                                                                                                                                                                                                                                                                                 |
+| Agent hosting      | Leave LangSmith / hosted Agent Server behind a replaceable boundary, without choosing a host, database or repository yet: keep the static DeepAgents graph and persisted graph state as the source of truth; add a transport-neutral agent API (standard UI-stream protocol, with AG-UI as the leading candidate, plus a thin own threads API); use a pluggable LangGraph checkpointer; put an auth/proxy boundary in front of the agent. Detailed direction below; tracing to self-hosted Langfuse/OpenTelemetry |
+| Agent              | Domain sub-agents, a HITL tool that confirms before reading large files, structured outputs                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| Models & providers | **v1 implemented:** server-side registry with named profiles, env/model precedence, per-thread profile selection and runtime model swap (A/B). **D2 picker implemented web-only** from `NEXT_PUBLIC_AGENT_MODEL_PROFILES`. Next: public allowlist route/provider catalog, provider adapters beyond OpenRouter, per-role overrides                                                                                                                                                                                 |
+| Run telemetry      | **v1 implemented:** versioned segment contract, per-run events/usage/tools/HITL, console JSON and opt-in JSONL sinks, `preview` default and secret/base64 redaction (C). **D1 implemented:** compact per-request usage line in chat (model, tokens, wall-clock time, tool-call counts), derived web-side from loaded messages. Next: external/lab sinks, rotation/retention outside the starter, deployed endpoint verification                                                                                   |
+| Quality            | Playwright E2E for the demo scenarios; upload tests in CI for both apps                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 
 ## Agent hosting direction (idea, not scheduled)
 
@@ -114,8 +121,10 @@ provider, database product, repository layout, auth token format.
 
 - **Model/provider configuration and run telemetry — v1 complete (A+B+C+E);**
   [requirements and status](starter-todo-model-config-and-run-telemetry.md).
-  Deferred to the next iteration: D1 compact usage summary under a chat
-  message, D2 profile picker UI and public profile allowlist route.
+  D1 compact usage summary under a chat message is implemented (web-only,
+  derived from loaded messages). D2 picker is implemented web-only (static env
+  allowlist, locked per thread). Deferred: public profile allowlist route and
+  provider catalog.
 - Agent hosting direction (see above) — starting point for the
   transport, persistence and hosting discussion; no implementation plan
   or host is committed.

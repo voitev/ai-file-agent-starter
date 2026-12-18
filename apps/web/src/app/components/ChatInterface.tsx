@@ -26,6 +26,7 @@ import { AudioRecorderPanel } from "@/app/components/AudioRecorderPanel";
 import { useAttachments } from "@/app/hooks/useAttachments";
 import { useAudioRecorder } from "@/app/hooks/useAudioRecorder";
 import { MAX_ATTACHMENTS_PER_MESSAGE } from "@/lib/uploads/constants";
+import { aggregateUsageSummaries, formatTurnUsage } from "@/lib/usage-summary";
 import type {
   TodoItem,
   ToolCall,
@@ -38,6 +39,10 @@ import { useChatContext } from "@/providers/chat-context";
 import { cn } from "@/lib/utils";
 import { useStickToBottom } from "use-stick-to-bottom";
 import { FilesPopover } from "@/app/components/FilesPopover";
+import { ModelProfileControl } from "@/app/components/ModelProfileControl";
+import { useModelProfileCatalog } from "@/app/hooks/useModelProfileCatalog";
+import { DEFAULT_PROFILE_SELECTION } from "@/lib/model-profiles/selection";
+import type { ProfileSelection } from "@/lib/model-profiles/types";
 
 interface ChatInterfaceProps {
   assistant: Assistant | null;
@@ -93,7 +98,17 @@ export const ChatInterface = React.memo<ChatInterfaceProps>(({ assistant }) => {
     sendMessage,
     stopStream,
     resumeInterrupt,
+    getMessagesMetadata,
+    profileId,
+    threadId,
   } = useChatContext();
+
+  const resolvedModels = stream.values.resolvedModels;
+  const { catalog } = useModelProfileCatalog();
+  const [selection, setSelection] = useState<ProfileSelection>(
+    DEFAULT_PROFILE_SELECTION
+  );
+  const profileEditable = threadId == null;
 
   const visibleError = error && error !== dismissedError ? error : null;
 
@@ -143,7 +158,11 @@ export const ChatInterface = React.memo<ChatInterfaceProps>(({ assistant }) => {
         return;
       }
 
-      sendMessage(messageText, references.length > 0 ? references : undefined);
+      sendMessage(
+        messageText,
+        references.length > 0 ? references : undefined,
+        selection
+      );
       setInput("");
       clearAttachments();
     },
@@ -151,6 +170,7 @@ export const ChatInterface = React.memo<ChatInterfaceProps>(({ assistant }) => {
       canSubmit,
       clearAttachments,
       input,
+      selection,
       sendMessage,
       setInput,
       toMessageReferences,
@@ -308,6 +328,24 @@ export const ChatInterface = React.memo<ChatInterfaceProps>(({ assistant }) => {
     });
   }, [messages, actionRequestsMap]);
 
+  // Derived only from messages already in the thread: no extra storage, no
+  // agent changes. One line per final assistant message of a user request.
+  const usageLines = useMemo(() => {
+    const summaries = aggregateUsageSummaries(
+      processedMessages.map((data) => ({
+        message: data.message,
+        toolCalls: data.toolCalls,
+      })),
+      {
+        resolvedModels,
+        getCreatedAt: (message, index) =>
+          getMessagesMetadata(message as Message, index)?.firstSeenState
+            ?.created_at ?? undefined,
+      }
+    );
+    return summaries.map(formatTurnUsage);
+  }, [processedMessages, resolvedModels, getMessagesMetadata]);
+
   const groupedTodos = {
     in_progress: todos.filter((t) => t.status === "in_progress"),
     pending: todos.filter((t) => t.status === "pending"),
@@ -383,6 +421,7 @@ export const ChatInterface = React.memo<ChatInterfaceProps>(({ assistant }) => {
                     stream={stream}
                     onResumeInterrupt={resumeInterrupt}
                     graphId={assistant?.graph_id}
+                    usageSummary={usageLines[index] || undefined}
                   />
                 );
               })}
@@ -690,6 +729,14 @@ export const ChatInterface = React.memo<ChatInterfaceProps>(({ assistant }) => {
                     {attachmentDrafts.length}/{MAX_ATTACHMENTS_PER_MESSAGE}
                   </span>
                 )}
+                <ModelProfileControl
+                  catalog={catalog}
+                  editable={profileEditable}
+                  selection={selection}
+                  lockedProfileId={profileId}
+                  disabled={isLoading}
+                  onChange={setSelection}
+                />
               </div>
               <div className="flex justify-end gap-2">
                 <Button

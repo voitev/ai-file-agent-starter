@@ -27,9 +27,11 @@ pnpm typecheck
 pnpm verify           # format, lint, typecheck, test, build
 ```
 
-Automated tests cover `src/lib/uploads` and `src/lib/auth` (vitest; validation,
-MIME, client, session/JWT, allowlist, rate limit — added at monorepo stages 2,
-3 and 5) and run via `pnpm test`, wired into `pnpm verify`. Modules that import
+Automated tests cover `src/lib/uploads`, `src/lib/auth`,
+`src/lib/usage-summary` and `src/lib/model-profiles` (vitest; validation, MIME,
+client, session/JWT, allowlist, rate limit, per-request usage aggregation,
+profile-id parsing and selection-to-context mapping) and run via `pnpm test`,
+wired into `pnpm verify`. Modules that import
 `next/*` (route handlers, `proxy.ts`) are covered by runtime smoke checks.
 Manual demo verification uses the monorepo sibling agent (`apps/agent`) and the
 starter plan's demo scenarios.
@@ -47,6 +49,10 @@ starter plan's demo scenarios.
 - Attachments live in `src/lib/uploads`: shared types, MIME normalization, upload
   client, and the local storage layer. Messages carry a `[[CHAT_ATTACHMENTS]]` text
   block. See `docs/file-handling.md` and `docs/backend-contract.md`.
+- `src/lib/model-profiles` holds the optional picker catalog types, the env
+  source and the single `selectionToSubmitContext` wire adapter. `useChat` sends
+  `context.requestedProfile` only while no profile is persisted; `page.tsx` keys
+  `ChatInterface` by `threadId` to reset the local selection on thread change.
 
 ## HITL
 
@@ -63,7 +69,10 @@ starter plan's demo scenarios.
 
 ## State and config
 
-- State keys: `messages`, `todos`, `files`, optional `ui`.
+- State keys: `messages`, `todos`, `files`, optional `ui`, optional `profileId`
+  (persisted by the agent; web type-only). The profile picker is editable only
+  when `threadId == null`; existing threads show a locked label. `resumeInterrupt`
+  must stay unchanged.
 - File edits use `client.threads.updateState(threadId, { values: { files } })`.
 - `assistantId` may be a graph name or a deployed assistant UUID. Local graphs do not
   set `assistant_id` thread metadata.
@@ -79,7 +88,8 @@ starter plan's demo scenarios.
 - Do not commit `.env`, `.data`, `.next`, `node_modules`, or `.langgraph_api`.
 - Do not claim that this app reads attachments itself: file-reading tools live
   in `apps/agent`; this app only uploads, stores, and serves files. Automated
-  tests exist only for `src/lib/uploads` — do not claim broader coverage.
+  tests cover the pure `src/lib/*` modules listed above — do not claim
+  component or E2E coverage.
 
 <!-- BEGIN:nextjs-agent-rules -->
 

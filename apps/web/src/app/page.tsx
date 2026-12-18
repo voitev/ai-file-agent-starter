@@ -230,7 +230,10 @@ function HomePageInner({
                 activeAssistant={assistant}
                 onHistoryRevalidate={() => mutateThreads?.()}
               >
-                <ChatInterface assistant={assistant} />
+                <ChatInterface
+                  key={threadId ?? "new"}
+                  assistant={assistant}
+                />
               </ChatProvider>
             </ResizablePanel>
           </ResizablePanelGroup>

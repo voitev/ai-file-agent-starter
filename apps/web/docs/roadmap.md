@@ -24,9 +24,22 @@ the repository documents only capabilities that were verified.
   file access, not the agent endpoint; a server-side proxy is future work.
 - **Duplicate same-name tool calls in one interrupt are ambiguous.** The UI matches
   action requests to tool calls by tool name, not `tool_call_id`.
+- **The per-request usage summary is not a run history.** It is derived in the
+  browser from loaded messages and SDK metadata; nothing new is persisted. Time
+  is wall-clock (network, tools and HITL wait included), provider usage may be
+  absent (`n/a`), token counts exclude vision/transcription tool calls, tool
+  names are shown verbatim and capped at four entries, and errors/status are not
+  part of the summary.
+- **An interrupted request without a final assistant message has no usage
+  summary.** The error banner remains the only error surface.
 - **Debug step mode is not implemented in the UI.**
-- **Tests cover `src/lib/uploads` and `src/lib/auth` only.** Route handlers and
-  `proxy.ts` are covered by runtime smoke checks, not unit tests.
+- **The model-profile picker is optional and static.** It appears only when
+  `NEXT_PUBLIC_AGENT_MODEL_PROFILES` is set, is inlined at build time, and is
+  locked to a thread after the first message. The agent registry stays
+  authoritative; a future endpoint can replace the source behind the same port.
+- **Tests cover `src/lib/uploads`, `src/lib/auth`, `src/lib/usage-summary` and
+  `src/lib/model-profiles`.** Route handlers and `proxy.ts` are covered by
+  runtime smoke checks, not unit tests.
 
 ## Future work
 

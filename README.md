@@ -13,6 +13,7 @@ release exports of the two apps; development happens here only.
 ```text
 apps/web    Next.js 16 / React 19 chat UI (pnpm)
             login, uploads, attachment storage (local or Vercel Blob), chat client
+            per-request usage line in chat (model, tokens, time, tool calls)
 apps/agent  LangGraph / DeepAgents agent (npm)
             fetch_image, fetch_audio, fetch_pdf, fetch_docx, fetch_text
 docs/       demo scenarios, roadmap, repository topology and upstream sync
@@ -69,20 +70,20 @@ cp apps/agent/.env.example apps/agent/.env
 
 Fill in `apps/agent/.env`:
 
-| Variable | Required | Purpose |
-| --- | --- | --- |
-| `OPENROUTER_API_KEY` | yes | Chat, vision and transcription models |
-| `FETCH_FILE_ALLOWED_ORIGINS` | for attachments | Chat app origins, e.g. `http://127.0.0.1:3000` |
-| `AGENT_FILE_SERVICE_TOKEN` | for attachments | Must equal the value in `apps/web/.env.local` |
-| `VISION_MODEL` | for images | Any vision-capable model id from OpenRouter (no code default), e.g. `deepseek/deepseek-v4.1-flash-1017` |
-| `AUDIO_TRANSCRIPTION_MODEL` | for audio | Transcription model id (no code default), e.g. `qwen/qwen3-asr-1.7b` |
-| `AGENT_MODEL` | no | Chat model; defaults to `deepseek/deepseek-v4.1-flash-1017` |
-| `STRUCTURED_MODEL` | no | Structured-output model; defaults to `openai/gpt-oss-20b` |
-| `AGENT_MODEL_PROFILE` | no | Named model profile from registry (e.g. `example`); falls back to `default` profile built from per-role env vars |
-| `RUN_TELEMETRY_SINK` | no | `console` (default), `jsonl`, `both`, or `off` |
-| `RUN_TELEMETRY_JSONL_PATH` | no | Opt-in JSONL file path (e.g. `./.data/run-logs.jsonl`); append-only, no rotation |
-| `RUN_TELEMETRY_CONTENT_MODE` | no | `metadata`, `preview` (default, truncated/redacted), or `full` (explicit opt-in, redacted; may still contain sensitive user content) |
-| `RUN_TELEMETRY_PREVIEW_LIMIT` | no | Max characters per preview content string (default `400`) |
+| Variable                      | Required        | Purpose                                                                                                                              |
+| ----------------------------- | --------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `OPENROUTER_API_KEY`          | yes             | Chat, vision and transcription models                                                                                                |
+| `FETCH_FILE_ALLOWED_ORIGINS`  | for attachments | Chat app origins, e.g. `http://127.0.0.1:3000`                                                                                       |
+| `AGENT_FILE_SERVICE_TOKEN`    | for attachments | Must equal the value in `apps/web/.env.local`                                                                                        |
+| `VISION_MODEL`                | for images      | Any vision-capable model id from OpenRouter (no code default), e.g. `deepseek/deepseek-v4.1-flash-1017`                              |
+| `AUDIO_TRANSCRIPTION_MODEL`   | for audio       | Transcription model id (no code default), e.g. `qwen/qwen3-asr-1.7b`                                                                 |
+| `AGENT_MODEL`                 | no              | Chat model; defaults to `deepseek/deepseek-v4.1-flash-1017`                                                                          |
+| `STRUCTURED_MODEL`            | no              | Structured-output model; defaults to `openai/gpt-oss-20b`                                                                            |
+| `AGENT_MODEL_PROFILE`         | no              | Named model profile from registry (e.g. `example`); falls back to `default` profile built from per-role env vars                     |
+| `RUN_TELEMETRY_SINK`          | no              | `console` (default), `jsonl`, `both`, or `off`                                                                                       |
+| `RUN_TELEMETRY_JSONL_PATH`    | no              | Opt-in JSONL file path (e.g. `./.data/run-logs.jsonl`); append-only, no rotation                                                     |
+| `RUN_TELEMETRY_CONTENT_MODE`  | no              | `metadata`, `preview` (default, truncated/redacted), or `full` (explicit opt-in, redacted; may still contain sensitive user content) |
+| `RUN_TELEMETRY_PREVIEW_LIMIT` | no              | Max characters per preview content string (default `400`)                                                                            |
 
 #### Model profiles
 
@@ -108,9 +109,12 @@ profile in an existing thread is rejected; start a new thread instead.
 Environment values are read when the agent starts, so restart `dev:agent` after
 changing them; existing threads keep the profile they were created with.
 
-There is no profile picker in the web UI (v1). API clients using the LangGraph
-SDK pass the profile on the first run, preferably via `context` (the
-`config.configurable` fallback is also accepted):
+With `NEXT_PUBLIC_AGENT_MODEL_PROFILES` set, the web UI offers a compact picker
+on new threads: "Default (server)" leaves the agent default in place, while a
+named profile is sent as `context.requestedProfile` on the first message and is
+then locked to the thread. With the env unset, no picker is rendered. API
+clients using the LangGraph SDK pass the profile on the first run, preferably
+via `context` (the `config.configurable` fallback is also accepted):
 
 ```ts
 await client.runs.stream(threadId, "agent", {
@@ -137,8 +141,11 @@ be used instead. `preview` is the default content mode. Secret-like values (API
 keys, Authorization/Bearer, cookies, service tokens, query secrets, data
 URIs/base64) are redacted before writing in every mode. `full` requires explicit
 opt-in and may still contain sensitive user content, so use it only for
-temporary debugging. There is no telemetry or model-picker UI in the web app
-(v1); inspect logs or set `RUN_TELEMETRY_SINK=off` to disable telemetry. See
+temporary debugging. The web app has no full telemetry viewer or model picker,
+but it shows a compact per-request usage line (model, tokens, wall-clock time,
+tool-call counts) derived from messages already loaded by the chat client; it
+does not read the sinks and needs no configuration. Inspect logs or set
+`RUN_TELEMETRY_SINK=off` to disable telemetry. See
 [Run telemetry: how to use it](docs/run-telemetry.md) for JSONL viewing
 examples, `jq` recipes, record fields and content-mode details.
 
@@ -174,15 +181,23 @@ agent: `NEXT_PUBLIC_LANGGRAPH_API_URL=http://127.0.0.1:2024` and
 
 Then set in `apps/web/.env.local`:
 
-| Variable | Purpose |
-| --- | --- |
-| `ALLOWED_EMAILS` | Comma-separated allowlist of testers |
-| `DEMO_PASSWORD_HASH` | bcrypt hash of the shared password |
-| `AUTH_SECRET` | HS256 key for the session cookie |
-| `AGENT_FILE_SERVICE_TOKEN` | Same value as in `apps/agent/.env` |
-| `STORAGE_DRIVER` | `local` (default) or `vercel-blob` |
-| `BLOB_READ_WRITE_TOKEN` | Required for `vercel-blob`, server-side only |
-| `NEXT_PUBLIC_APP_ORIGIN` | Absolute origin used in `fetchUrl` |
+| Variable                           | Purpose                                                                 |
+| ---------------------------------- | ----------------------------------------------------------------------- |
+| `ALLOWED_EMAILS`                   | Comma-separated allowlist of testers                                    |
+| `DEMO_PASSWORD_HASH`               | bcrypt hash of the shared password                                      |
+| `AUTH_SECRET`                      | HS256 key for the session cookie                                        |
+| `AGENT_FILE_SERVICE_TOKEN`         | Same value as in `apps/agent/.env`                                      |
+| `STORAGE_DRIVER`                   | `local` (default) or `vercel-blob`                                      |
+| `BLOB_READ_WRITE_TOKEN`            | Required for `vercel-blob`, server-side only                            |
+| `NEXT_PUBLIC_APP_ORIGIN`           | Absolute origin used in `fetchUrl`                                      |
+| `NEXT_PUBLIC_AGENT_MODEL_PROFILES` | Optional comma-separated profile ids for the web picker; empty hides it |
+
+When set, the composer offers a compact profile picker on new threads only.
+"Default (server)" sends no selection; a named profile is sent as
+`context.requestedProfile` on the first message and is locked to the thread
+afterwards. The list is inlined at build time, so restart/rebuild `dev:web`
+after changing it, and keep it in sync with the agent registry — the agent
+remains the authority and rejects unknown or disabled profiles.
 
 Auth is fail-closed: if `ALLOWED_EMAILS`, `DEMO_PASSWORD_HASH` or
 `AUTH_SECRET` is missing, nobody can sign in and `/api/auth/login`
@@ -222,13 +237,13 @@ demo fixtures with `node scripts/make-demo-fixtures.mjs` and follow
 
 ## Supported attachments
 
-| Kind | MIME types | Default limit | Tool |
-| --- | --- | --- | --- |
-| Image | `image/jpeg`, `image/png`, `image/webp`, `image/gif`, `image/avif` | 10 MB | `fetch_image` (vision description) |
-| Audio | `audio/webm`, `audio/ogg`, `audio/mp4`, `audio/mpeg`, `audio/wav` | 10 MB | `fetch_audio` (transcript) |
-| PDF | `application/pdf` | 25 MB | `fetch_pdf` (text, page range for large files) |
-| Document | `.docx` | 25 MB | `fetch_docx` (text, tables flattened) |
-| Text | `.txt`, `.md`, `.csv`, `.json` | 1 MB | `fetch_text` (strict UTF-8) |
+| Kind     | MIME types                                                         | Default limit | Tool                                           |
+| -------- | ------------------------------------------------------------------ | ------------- | ---------------------------------------------- |
+| Image    | `image/jpeg`, `image/png`, `image/webp`, `image/gif`, `image/avif` | 10 MB         | `fetch_image` (vision description)             |
+| Audio    | `audio/webm`, `audio/ogg`, `audio/mp4`, `audio/mpeg`, `audio/wav`  | 10 MB         | `fetch_audio` (transcript)                     |
+| PDF      | `application/pdf`                                                  | 25 MB         | `fetch_pdf` (text, page range for large files) |
+| Document | `.docx`                                                            | 25 MB         | `fetch_docx` (text, tables flattened)          |
+| Text     | `.txt`, `.md`, `.csv`, `.json`                                     | 1 MB          | `fetch_text` (strict UTF-8)                    |
 
 - Up to 4 attachments per message, shared across kinds.
 - The server validates magic bytes, not just the browser MIME type: a
@@ -249,13 +264,13 @@ The supported demo profile is local (this quickstart): local web + local
 LangGraph dev + local file storage, with no hosting bill. Model tokens are
 always billed by OpenRouter.
 
-| Component | Cost | Caveat |
-| --- | --- | --- |
-| Local web + agent (dev profile) | $0 infrastructure | Node.js 24 on your machine; OpenRouter tokens still apply |
-| Vercel Hobby (optional deploy) | Included | Serverless request body limit caps uploads; direct-to-Blob upload is roadmap |
-| Vercel Blob (optional deploy) | Included quota | Storage stops when the quota is exhausted; no cleanup job yet |
+| Component                                | Cost               | Caveat                                                                                                                                                                                                                                        |
+| ---------------------------------------- | ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Local web + agent (dev profile)          | $0 infrastructure  | Node.js 24 on your machine; OpenRouter tokens still apply                                                                                                                                                                                     |
+| Vercel Hobby (optional deploy)           | Included           | Serverless request body limit caps uploads; direct-to-Blob upload is roadmap                                                                                                                                                                  |
+| Vercel Blob (optional deploy)            | Included quota     | Storage stops when the quota is exhausted; no cleanup job yet                                                                                                                                                                                 |
 | LangSmith Agent Server (optional deploy) | Paid plan required | LangSmith Cloud Agent Server requires Plus or above (at the time of writing $39/seat/month, including one small serverless Agent Server); the free Developer plan does not include Agent Server hosting. Verify current pricing before paying |
-| OpenRouter | Pay per token | Not free; keep a low budget key and a short-lived demo window |
+| OpenRouter                               | Pay per token      | Not free; keep a low budget key and a short-lived demo window                                                                                                                                                                                 |
 
 A public stand is not deployed by default (see Deployment); there is no
 0 ₽/month public-stand claim. Local infrastructure is free; optional
@@ -274,6 +289,9 @@ deploy time.
 - DOCX tables are flattened to cell text in reading order.
 - Attachment tools read files through the chat app only; there is no
   shared filesystem between web and agent.
+- The in-chat usage summary is derived per request from loaded messages: no
+  cross-run comparison, wall-clock time includes network/tools/HITL wait, absent
+  provider usage shows `n/a`, and errors stay in the stream banner.
 
 Full list: [docs/roadmap.md](docs/roadmap.md).
 

@@ -7,6 +7,9 @@ import { v4 as uuidv4 } from "uuid";
 import type { UseStreamThread } from "@langchain/langgraph-sdk/react";
 import type { TodoItem } from "@/app/types/types";
 import type { ChatAttachmentReference } from "@/lib/uploads/types";
+import type { ResolvedModelsLike } from "@/lib/usage-summary";
+import { selectionToSubmitContext } from "@/lib/model-profiles/selection";
+import type { ProfileSelection } from "@/lib/model-profiles/types";
 import { buildHumanMessageContent } from "@/lib/uploads/attachments";
 import { useClient } from "@/providers/client-context";
 import { useQueryState } from "nuqs";
@@ -17,6 +20,10 @@ export type StateType = {
   todos: TodoItem[];
   files: Record<string, string>;
   ui?: any;
+  /** Already persisted by the agent; declared here for the model label only. */
+  resolvedModels?: ResolvedModelsLike;
+  /** Persisted by the agent on the first run of a thread. */
+  profileId?: string;
 };
 
 export function useChat({
@@ -47,7 +54,11 @@ export function useChat({
     thread,
   });
   const sendMessage = useCallback(
-    (text: string, attachments?: ChatAttachmentReference[]) => {
+    (
+      text: string,
+      attachments?: ChatAttachmentReference[],
+      selection?: ProfileSelection
+    ) => {
       const hasAttachments = Boolean(attachments && attachments.length > 0);
 
       const content = buildHumanMessageContent(text, attachments);
@@ -59,9 +70,17 @@ export function useChat({
         ...(hasAttachments ? { additional_kwargs: { attachments } } : {}),
       };
 
+      // The agent binds a profile on the first run and rejects changes later.
+      // Sending context only while no profile is persisted also keeps HITL
+      // resumes and follow-up messages on the thread's existing profile.
+      const context = stream.values.profileId
+        ? undefined
+        : selectionToSubmitContext(selection);
+
       stream.submit(
         { messages: [newMessage] },
         {
+          ...(context ? { context } : {}),
           optimisticValues: (prev) => ({
             messages: [...(prev.messages ?? []), newMessage],
           }),
@@ -102,6 +121,8 @@ export function useChat({
     todos: stream.values.todos ?? [],
     files: stream.values.files ?? {},
     ui: stream.values.ui,
+    profileId: stream.values.profileId,
+    threadId,
     setFiles,
     messages: stream.messages,
     isLoading: stream.isLoading,

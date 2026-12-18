@@ -24,6 +24,7 @@ src/app/page.tsx
   -> useChat (useStream)
   -> ChatInterface
        -> ChatMessage
+       -> MessageUsageSummary
        -> ToolCallBox
        -> ToolApprovalInterrupt
        -> FilesPopover / FileViewDialog
@@ -76,12 +77,14 @@ URL state is managed with `nuqs`: `threadId`, `sidebar`, and `assistantId`. Keep
 
 The UI reads these state keys:
 
-| Key        | Meaning                                  |
-| ---------- | ---------------------------------------- |
-| `messages` | LangChain message history                |
-| `todos`    | DeepAgents planning items                |
-| `files`    | DeepAgents filesystem state              |
-| `ui`       | Optional UI-specific state, not required |
+| Key              | Meaning                                                        |
+| ---------------- | -------------------------------------------------------------- |
+| `messages`       | LangChain message history                                      |
+| `todos`          | DeepAgents planning items                                      |
+| `files`          | DeepAgents filesystem state                                    |
+| `ui`             | Optional UI-specific state, not required                       |
+| `resolvedModels` | Optional model records; used for the usage-summary label       |
+| `profileId`      | Optional id of the thread's model profile; shown by the picker |
 
 File edits call `client.threads.updateState(threadId, { values: { files } })`. The
 file editor is disabled while the stream is loading or an interrupt is pending.
@@ -96,6 +99,16 @@ Tool calls may arrive through three different shapes:
 
 `ChatInterface` normalizes all three before rendering. Preserve this behavior when
 changing message rendering.
+
+`src/lib/usage-summary` computes the per-request usage line from these normalized
+tool calls, message usage metadata, checkpoint timestamps and the optional
+`resolvedModels` state. `MessageUsageSummary` renders it; nothing is written back
+to state.
+
+`src/lib/model-profiles` holds the optional catalog types, the build-time env
+source and the single `selectionToSubmitContext` adapter. `useChat` sends
+`context.requestedProfile` only while no profile is persisted; `page.tsx` keys
+`ChatInterface` by `threadId` so the local selection resets on thread change.
 
 `task` tool calls with `subagent_type` are rendered as subagents rather than ordinary
 tool calls.

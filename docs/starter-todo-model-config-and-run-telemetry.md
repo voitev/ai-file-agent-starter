@@ -1,8 +1,8 @@
 # Starter TODO: model/provider configuration and run telemetry
 
-> **Status (2026-12-17): v1 implemented — stages A, B, C and E are complete;
-> D1 (usage summary UI) and D2 (profile picker UI) are deferred to a separate
-> iteration.** The implementation and final decisions are recorded in the
+> **Status (2026-12-18): v1 implemented — stages A, B, C and E are complete;
+> D1 (usage summary UI) is implemented web-only; D2 (profile picker UI) is
+> implemented web-only from a static build-time allowlist.** The implementation and final decisions are recorded in the
 > local archived plan (gitignored, not tracked in this repository); the
 > status matrix is in [roadmap.md](roadmap.md).
 >
@@ -12,8 +12,10 @@
 > versioned telemetry contract; structured console JSON and opt-in append-only
 > JSONL sinks; `preview` default content mode with recursive secret/base64
 > redaction and explicit `full` opt-in; best-effort sinks and no content
-> duplicated in checkpoint `telemetryState`. The web UI is unchanged: there is
-> no profile picker or usage summary (D1/D2 deferred).
+> duplicated in checkpoint `telemetryState`. The web UI now shows a compact
+> per-request usage line (model, tokens, wall-clock time, tool-call counts),
+> derived from messages already loaded by the chat; the D2 profile picker is
+> web-only, using `NEXT_PUBLIC_AGENT_MODEL_PROFILES` and locked per thread.
 >
 > The original requirements checklist below is kept as the historical
 > baseline; where it mentions optional cost or a different run/event model,
@@ -145,6 +147,7 @@ spread across chat, vision and transcription; no unified run record exists.
 
 - [ ] **C1. Versioned contract.** Define a JSON-serialisable run record
       (schema + version), including at least:
+
   - identifiers: `schemaVersion`, `runId`, `turnId`/parent if relevant,
     `threadId`, assistant/graph id;
   - timing and status: started/finished timestamps, total latency, final
@@ -160,6 +163,7 @@ spread across chat, vision and transcription; no unified run record exists.
   Define clearly whether one "run" is one submit→completion including
   resumes, or one invocation segment grouped by a turn id. HITL interrupts
   make this choice explicit.
+
 - [ ] **C2. Collection.** Capture data from LangGraph stream events/updates,
       model callback metadata (`usage_metadata`, response metadata), tool
       wrappers/timers, and HITL interrupts. Check actual event shapes in the
@@ -187,12 +191,18 @@ spread across chat, vision and transcription; no unified run record exists.
 
 ### D. Minimal starter surface
 
-- [ ] **D1. Usage visibility (optional, decide scope).** A compact
-      per-message/run summary in the chat (model id, tokens, duration, error
-      flag) fits the starter. The full trace viewer (tree of steps, tool
-      arguments/results) belongs to the lab.
-- [ ] **D2. Model picker (optional).** An in-UI picker can be deferred; if
-      deferred, selection works through registry/env/API and the docs say so.
+- [x] **D1. Usage visibility (done 2026-12-18).** Compact per-request line in
+      the chat: model, input/output tokens (`n/a` when absent), wall-clock
+      duration and tool-call counts by name. Derived entirely web-side from
+      loaded messages and SDK metadata; no new graph state, storage, API or
+      error status. The full trace viewer (steps, tool arguments/results)
+      belongs to the lab.
+- [x] **D2. Model picker (done 2026-12-18, web-only).** Compact `Select` in the
+      composer for new threads, driven by the build-time
+      `NEXT_PUBLIC_AGENT_MODEL_PROFILES` allowlist. "Default (server)" sends no
+      context; a named choice is sent as `context.requestedProfile` on the first
+      message and is locked afterwards. No agent changes; agent registry remains
+      authoritative. Public allowlist route and provider catalog stay deferred.
 - [ ] **D3. Compatibility.** Keep the HITL contract, existing settings dialog
       behavior and the current visual design (see `apps/web/DESIGN.md`).
 

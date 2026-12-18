@@ -86,20 +86,20 @@ follows the file; pipe lines to `ConvertFrom-Json` to inspect them.
 
 Every segment is validated against `schemaVersion: 1` before it is emitted.
 
-| Field | Meaning |
-| --- | --- |
-| `schemaVersion` | Always `1` for v1 |
-| `runId`, `segmentId`, `segmentIndex` | Logical run and its segment sequence |
-| `threadId`, `graphId`, `assistantId` | Thread and graph correlation |
-| `profileId`, `models` | Selected model profile and resolved provider/model per role |
-| `status` | `success`, `error`, `interrupted`, or `cancelled` |
-| `hitlPaused` | `true` exactly when status is `interrupted` |
-| `startedAt`, `endedAt`, `durationMs` | Segment timing |
-| `events[]` | Ordered telemetry events (see below) |
-| `usage.segment` / `usage.accumulated` | Per-segment and run-to-date counters |
-| `tools.segment` / `tools.accumulated` | Tool call counters, including `byName` |
-| `contentMode`, `previewLimit`, `redactions` | Content policy used and redaction count |
-| `input` | User text/attachment metadata, present only on `segmentIndex: 0` |
+| Field                                       | Meaning                                                          |
+| ------------------------------------------- | ---------------------------------------------------------------- |
+| `schemaVersion`                             | Always `1` for v1                                                |
+| `runId`, `segmentId`, `segmentIndex`        | Logical run and its segment sequence                             |
+| `threadId`, `graphId`, `assistantId`        | Thread and graph correlation                                     |
+| `profileId`, `models`                       | Selected model profile and resolved provider/model per role      |
+| `status`                                    | `success`, `error`, `interrupted`, or `cancelled`                |
+| `hitlPaused`                                | `true` exactly when status is `interrupted`                      |
+| `startedAt`, `endedAt`, `durationMs`        | Segment timing                                                   |
+| `events[]`                                  | Ordered telemetry events (see below)                             |
+| `usage.segment` / `usage.accumulated`       | Per-segment and run-to-date counters                             |
+| `tools.segment` / `tools.accumulated`       | Tool call counters, including `byName`                           |
+| `contentMode`, `previewLimit`, `redactions` | Content policy used and redaction count                          |
+| `input`                                     | User text/attachment metadata, present only on `segmentIndex: 0` |
 
 The starter does not estimate cost; records contain raw provider usage only.
 Usage fields reported by the provider are kept; missing fields are omitted
@@ -126,11 +126,11 @@ All events carry `type`, `at`, `durationMs`, and `status`. Event types:
 
 ## Content modes and redaction
 
-| `RUN_TELEMETRY_CONTENT_MODE` | What is written |
-| --- | --- |
-| `metadata` | Identifiers, timings, counters, content-mode marker; no prompts, arguments, results, transcripts or error messages |
-| `preview` (default) | Metadata plus truncated previews; each preview content string is capped by `RUN_TELEMETRY_PREVIEW_LIMIT` (default `400`) |
-| `full` | Full content (redacted), explicit opt-in only |
+| `RUN_TELEMETRY_CONTENT_MODE` | What is written                                                                                                          |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `metadata`                   | Identifiers, timings, counters, content-mode marker; no prompts, arguments, results, transcripts or error messages       |
+| `preview` (default)          | Metadata plus truncated previews; each preview content string is capped by `RUN_TELEMETRY_PREVIEW_LIMIT` (default `400`) |
+| `full`                       | Full content (redacted), explicit opt-in only                                                                            |
 
 Secret-like values are redacted recursively before truncation or writing in
 every mode: API keys (`sk-…`, `lsv2_…`), `Bearer`/`Authorization`/`Basic`,
@@ -154,9 +154,14 @@ debugging, and do not commit JSONL files.
   previews and HITL payloads are never copied into the checkpoint.
 - Sink failures are logged and never fail or delay the agent run.
 - Telemetry does not call the model provider or tools an extra time.
-- D1 (in-chat usage summary) and D2 (profile picker UI) are deferred. To
-  disable telemetry completely, set `RUN_TELEMETRY_SINK=off` and restart the
-  agent.
+- D1 (in-chat usage summary) is implemented in the web UI: a compact per-request
+  line (model, tokens, wall-clock time, tool-call counts) derived from messages
+  and SDK metadata the chat already has. It does not read telemetry sinks,
+  write new state, or depend on `RUN_TELEMETRY_SINK`. D2 (profile picker UI) is
+  implemented web-only from a static env allowlist and leaves telemetry
+  unchanged. To disable telemetry completely, set `RUN_TELEMETRY_SINK=off`
+  and restart the agent. See `apps/web/docs/roadmap.md` for the summary's
+  limitations.
 
 For model profiles and selection precedence, see the
 [agent README](../apps/agent/README.md#model-profiles) and the

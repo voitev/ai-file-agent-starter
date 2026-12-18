@@ -8,10 +8,11 @@ plan is required. Model tokens are still billed by the model provider
 
 ## Quick start
 
-Requirements: Node.js 24+, npm and pnpm, and an OpenRouter API key.
+Requirements: Node.js 24+, pnpm 12.23.0, and an OpenRouter API key.
 
 ```bash
-npm --prefix apps/agent ci
+pnpm --dir apps/agent install --frozen-lockfile
+pnpm --dir apps/agent build
 pnpm --dir apps/web install --frozen-lockfile
 
 cp apps/agent/.env.example apps/agent/.env
@@ -31,8 +32,8 @@ used.
 Start both processes from the repository root:
 
 ```bash
-npm --prefix apps/agent run start   # agent on http://127.0.0.1:2024
-npm run dev:web                     # UI on http://127.0.0.1:3000
+pnpm --dir apps/agent start   # agent on http://127.0.0.1:2024
+npm run dev:web               # UI on http://127.0.0.1:3000
 ```
 
 Open <http://127.0.0.1:3000>, sign in, and start a thread. The default web
@@ -126,6 +127,27 @@ PostgreSQL, a shared run queue/multi-worker execution and Docker/container
 packaging are deliberately deferred. The state and persistence boundaries are
 kept replaceable, but only the single-process SQLite setup is implemented and
 supported today.
+
+## Container/Docker deployment (future option)
+
+Docker is **not implemented**: there is no Dockerfile, `.dockerignore`, compose
+file or published image in this repository. The agent is already a self-contained
+unit with its own lockfile, build and start commands, so it can be packaged later
+without changes to the graph or protocol.
+
+When packaging is implemented, the container will need:
+
+- `AGENT_HOST=0.0.0.0` so the listener is reachable from outside the container
+  (the default `127.0.0.1` binds to loopback only);
+- a writable volume mounted at `AGENT_DATA_DIR` (or an explicit
+  `AGENT_SQLITE_PATH`) to keep SQLite checkpoints across container restarts;
+- secrets (`OPENROUTER_API_KEY`, `AGENT_FILE_SERVICE_TOKEN`) passed as
+  environment variables or secrets — never baked into the image;
+- exactly one container instance per SQLite database (the lock file allows one
+  owning process).
+
+A reverse proxy must provide authentication and TLS before any remote exposure;
+the agent endpoint itself still has no built-in auth.
 
 ## Using the SDK directly
 

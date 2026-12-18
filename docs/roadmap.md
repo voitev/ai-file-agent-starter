@@ -66,7 +66,7 @@ planned to close. This is the single roadmap for the starter.
 ## Agent hosting — SQLite MVP implemented, hardening deferred
 
 The starter now runs the agent in its own Node process without LangSmith or
-LangGraph Agent Server. `npm --prefix apps/agent run start` composes the
+LangGraph Agent Server. `pnpm --dir apps/agent start` composes the
 official embeddable server routes with the official SQLite checkpointer and
 app-owned thread/run metadata. The existing `apps/web` SDK protocol, DeepAgents
 graph, model profiles, HITL payloads and telemetry contracts are unchanged.
@@ -94,7 +94,8 @@ Deferred and still open:
 - shared run queue/worker model for multiple processes (SQLite must not scale
   horizontally);
 - public authentication/proxy setup and rate limiting;
-- Docker packaging, mounted state volume and native-addon verification;
+- Docker packaging (future option described in `docs/agent-hosting.md`),
+  mounted state volume and native-addon verification;
 - retention/cleanup/TTL and self-hosted tracing (Langfuse/OpenTelemetry).
 
 ## Follow-up designs
@@ -116,6 +117,7 @@ Deferred and still open:
 
 - Merging upstream `langchain-ai/deep-agents-ui` history. Updates are
   ported by hand; see [upstream-sync.md](upstream-sync.md).
-- Changing the package managers (web stays on pnpm, agent on npm) until
-  there is a concrete reason.
+- Reintroducing npm for either app or a root workspace: both apps now use
+  pnpm 12.23.0 with separate lockfiles (an investment in the one-command
+  setup and dependency hygiene); the root stays an npm script runner.
 - Restyling the upstream UI in this starter.

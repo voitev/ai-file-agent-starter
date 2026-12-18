@@ -163,7 +163,7 @@ format, which is why the fixture is a BMP.
 
 | Symptom | Cause and fix |
 | --- | --- |
-| Agent says it cannot read the attachment | `FETCH_FILE_ALLOWED_ORIGINS` must list the chat origin (`http://127.0.0.1:3000`) and the agent must reach `NEXT_PUBLIC_APP_ORIGIN`. Restart the agent (`npm --prefix apps/agent run start`, or `dev:agent` in the alternative setup) after editing `.env` |
+| Agent says it cannot read the attachment | `FETCH_FILE_ALLOWED_ORIGINS` must list the chat origin (`http://127.0.0.1:3000`) and the agent must reach `NEXT_PUBLIC_APP_ORIGIN`. Restart the agent (`pnpm --dir apps/agent start`, or `dev:agent` in the alternative setup) after editing `.env` |
 | `401` from `/api/files/<id>` while the agent is reading | `AGENT_FILE_SERVICE_TOKEN` differs between `apps/web/.env.local` and `apps/agent/.env` |
 | Login returns `CONFIG_ERROR` | `ALLOWED_EMAILS`, `DEMO_PASSWORD_HASH` or `AUTH_SECRET` is missing. In `.env` files the bcrypt hash must escape `$` as `\$` |
 | Login returns `429` | Five failed attempts per email per 15 minutes; wait or use another allowlisted email |

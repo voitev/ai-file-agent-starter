@@ -14,7 +14,7 @@ release exports of the two apps; development happens here only.
 apps/web    Next.js 16 / React 19 chat UI (pnpm)
             login, uploads, attachment storage (local or Vercel Blob), chat client
             per-request usage line in chat (model, tokens, time, tool calls)
-apps/agent  LangGraph / DeepAgents agent (npm)
+apps/agent  LangGraph / DeepAgents agent (pnpm)
             fetch_image, fetch_audio, fetch_pdf, fetch_docx, fetch_text
 docs/       demo scenarios, roadmap, repository topology and upstream sync
 .agents/    project OpenCode skills for web work
@@ -49,7 +49,7 @@ Key properties:
 ## Requirements
 
 - Node.js 24+ (`.nvmrc` in `apps/web`)
-- pnpm (web) and npm (agent) — both lockfiles are committed on purpose
+- pnpm 12.23.0 for both apps — separate lockfiles are committed on purpose
 - An OpenRouter API key
 - Optional: a Vercel Blob store for durable storage
 
@@ -58,7 +58,8 @@ Key properties:
 ### 1. Install dependencies
 
 ```bash
-npm --prefix apps/agent ci
+pnpm --dir apps/agent install --frozen-lockfile
+pnpm --dir apps/agent build
 pnpm --dir apps/web install --frozen-lockfile
 ```
 
@@ -107,7 +108,7 @@ explicit `requestedProfile` in the run request → `AGENT_MODEL_PROFILE` env →
 for the chat model and for the `fetch_image` / `fetch_audio` tools. A different
 profile in an existing thread is rejected; start a new thread instead.
 Environment values are read when the agent starts, so restart the agent
-(`npm --prefix apps/agent run start`, or `dev:agent` in the alternative
+(`pnpm --dir apps/agent start`, or `dev:agent` in the alternative
 LangGraph Dev setup) after changing them; existing threads keep the profile they
 were created with.
 
@@ -208,8 +209,8 @@ returns `CONFIG_ERROR`. There is no development bypass.
 ### 4. Run both processes
 
 ```bash
-npm --prefix apps/agent run start   # own Node server + SQLite on port 2024
-npm run dev:web                     # Next.js on port 3000
+pnpm --dir apps/agent start   # own Node server + SQLite on port 2024
+npm run dev:web               # Next.js on port 3000
 ```
 
 `npm run dev:agent` remains available as the alternative LangGraph Dev setup.
@@ -240,8 +241,8 @@ place and restart the agent, or the UI shows "Could not load assistant
 metadata ... Failed to fetch".
 
 Root shortcuts: `npm run dev:web`, `npm run dev:agent`, `npm run verify`
-(web format/lint/typecheck/tests/build + agent typecheck and tests). The default
-agent command is `npm --prefix apps/agent run start`.
+(web format/lint/typecheck/tests/build + agent typecheck, tests and build). The
+default agent command is `pnpm --dir apps/agent start`.
 
 To run the file acceptance scenarios without your own files, generate the
 demo fixtures with `node scripts/make-demo-fixtures.mjs` and follow

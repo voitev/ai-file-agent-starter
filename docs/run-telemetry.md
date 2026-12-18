@@ -10,7 +10,7 @@ model lab or an external log pipeline.
 ### Console output (default)
 
 The agent writes one JSON object per line to stdout with either
-`npm --prefix apps/agent run start` (own Node server) or `npm run dev:agent`
+`pnpm --dir apps/agent start` (own Node server) or `npm run dev:agent`
 (LangGraph Dev alternative). Each record line is one valid segment record; other
 agent logs may appear on separate lines, so select JSON lines when piping
 output.

@@ -49,7 +49,7 @@ the message format.
 
 - Node.js 24 (`.nvmrc`)
 - pnpm
-- A compatible LangGraph backend to talk to (the starter's own Node server in `apps/agent` is the reference; `npm --prefix apps/agent run start`; no LangSmith account required)
+- A compatible LangGraph backend to talk to (the starter's own Node server in `apps/agent` is the reference; `pnpm --dir apps/agent start`; no LangSmith account required)
 - Optional: a Vercel Blob store for durable attachment storage
 
 ## Quick start
@@ -74,7 +74,7 @@ for the starter agent).
 To run the full stack with attachments, start the starter agent as well:
 
 ```bash
-npm --prefix ../agent run dev
+pnpm --dir ../agent dev
 ```
 
 and keep `AGENT_FILE_SERVICE_TOKEN` identical on both sides.

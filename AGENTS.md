@@ -9,7 +9,7 @@ for development. The public `voitev/deep-agents-ui` and
 
 ```text
 apps/web    Next.js 16 / React 19 chat UI (pnpm) — uploads, storage, chat client
-apps/agent  LangGraph agent with fetch_* file tools (npm)
+apps/agent  LangGraph agent with fetch_* file tools (pnpm)
 docs/       roadmap, follow-up docs, upstream sync, demo materials
 .agents/skills/  Project OpenCode skills for web work (stage 1.5, see below)
 ```
@@ -30,13 +30,13 @@ docs/       roadmap, follow-up docs, upstream sync, demo materials
 
 ```bash
 npm run dev:web     # pnpm --dir apps/web dev        (port 3000)
-npm run dev:agent   # npm --prefix apps/agent run dev (port 2024)
-npm run verify      # web verify + agent typecheck & tests
+npm run dev:agent   # pnpm --dir apps/agent run dev (port 2024)
+npm run verify      # web verify + agent typecheck, tests and build
 ```
 
-Package managers are deliberately not unified yet: web stays on pnpm
-(own lockfile), agent on npm (own lockfile). Do not change lockfiles or
-add dependencies without a concrete benefit.
+Both apps use pnpm 12.23.0 (pinned via `packageManager`), each with its own
+lockfile and no root workspace; the root is an npm script runner only.
+Do not change lockfiles or add dependencies without a concrete benefit.
 
 ## Repository topology rules (do not break)
 

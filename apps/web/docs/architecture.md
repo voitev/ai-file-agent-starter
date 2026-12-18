@@ -9,7 +9,7 @@ backend and where the frontend/backend boundary is.
   client-side (`"use client"`); server code exists only for auth and attachment
   storage.
 - The reference backend is `apps/agent`, run by default as an own Node process with
-  SQLite state (`npm --prefix apps/agent run start`). It embeds the official
+  SQLite state (`pnpm --dir apps/agent start`). It embeds the official
   experimental LangGraph server routes and exposes the same SDK protocol; no
   LangSmith service or Agent Server subscription is required. Any compatible
   LangGraph deployment with a `messages` channel still works.

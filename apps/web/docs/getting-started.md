@@ -59,8 +59,9 @@ From the monorepo root:
 cp apps/agent/.env.example apps/agent/.env
 # set OPENROUTER_API_KEY, FETCH_FILE_ALLOWED_ORIGINS=http://127.0.0.1:3000,
 # VISION_MODEL, AUDIO_TRANSCRIPTION_MODEL and the shared AGENT_FILE_SERVICE_TOKEN
-npm --prefix apps/agent ci
-npm --prefix apps/agent run start
+pnpm --dir apps/agent install --frozen-lockfile
+pnpm --dir apps/agent build
+pnpm --dir apps/agent start
 ```
 
 The own Node server listens on `http://127.0.0.1:2024`, exposes the graph
@@ -131,7 +132,7 @@ every request. Re-check `.env.local` and restart the dev server.
 - Make sure the agent is running and printed its API URL.
 - Check the deployment URL in Settings.
 - The frontend and backend must both be reachable from the browser.
-- If you started `npm --prefix apps/agent run start` and got an ownership
+- If you started `pnpm --dir apps/agent start` and got an ownership
   error, another process still owns the SQLite file; stop it or use a different
   `AGENT_DATA_DIR`.
 

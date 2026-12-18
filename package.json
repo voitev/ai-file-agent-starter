@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev:web": "pnpm --dir apps/web dev",
-    "dev:agent": "npm --prefix apps/agent run dev",
-    "verify": "pnpm --dir apps/web verify && npm --prefix apps/agent run typecheck && npm --prefix apps/agent test"
+    "dev:agent": "pnpm --dir apps/agent run dev",
+    "verify": "pnpm --dir apps/web verify && pnpm --dir apps/agent run typecheck && pnpm --dir apps/agent test && pnpm --dir apps/agent build"
   }
 }

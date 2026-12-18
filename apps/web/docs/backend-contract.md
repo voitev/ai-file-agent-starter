@@ -9,7 +9,7 @@ implements the minimal state contract and all five attachment tools covered belo
 LangGraph deployment with a `messages` channel works; the attachment tools are optional
 and only needed when the backend should read uploaded files.
 
-The own Node server (`npm --prefix apps/agent run start`) implements the subset of the
+The own Node server (`pnpm --dir apps/agent start`) implements the subset of the
 LangGraph SDK HTTP contract used by this UI: assistant lookup, thread
 create/get/update/delete/search with status and metadata filters, streaming runs and
 HITL resume. The wire protocol is unchanged. It does not provide full LangGraph Agent

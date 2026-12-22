@@ -32,7 +32,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@langchain/langgraph-cli": "^1.8.0",
+    "@langchain/langgraph-cli": "^1.10.2",
     "@types/better-sqlite3": "9.6.0",
     "tsx": "4.23.16",
     "vitest": "^5.1.2"

@@ -5,6 +5,9 @@
   "scripts": {
     "dev:web": "pnpm --dir apps/web dev",
     "dev:agent": "pnpm --dir apps/agent run dev",
+    "docker:agent:up": "docker compose -f apps/agent/compose.yaml up -d --build",
+    "docker:agent:down": "docker compose -f apps/agent/compose.yaml down",
+    "docker:agent:logs": "docker compose -f apps/agent/compose.yaml logs -f",
     "verify": "pnpm --dir apps/web verify && pnpm --dir apps/agent run typecheck && pnpm --dir apps/agent test && pnpm --dir apps/agent build"
   }
 }

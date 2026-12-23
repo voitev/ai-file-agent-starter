@@ -94,7 +94,9 @@ file is under `.agent_data/`, which is gitignored.
 
 One server process owns one SQLite database. On startup it creates a lock file
 next to the database; a second server pointed at the same database fails with
-the owning PID. A stale lock from a crashed process is replaced automatically.
+the owning PID. The lock also records the owning process's start timestamp, so
+a stale lock from a crashed process (including a restarted container where PID
+is reused) is replaced automatically.
 
 - **Restart:** stop the process with `Ctrl+C` and start it again. Threads,
   checkpoints, profile ids and the model profile state are preserved.
@@ -123,31 +125,79 @@ front of it, keep the proxy origin in `AGENT_CORS_ORIGINS`, and keep
 secrets into `NEXT_PUBLIC_*` variables. A public deployment is not part of this
 MVP.
 
-PostgreSQL, a shared run queue/multi-worker execution and Docker/container
-packaging are deliberately deferred. The state and persistence boundaries are
-kept replaceable, but only the single-process SQLite setup is implemented and
-supported today.
+PostgreSQL and a shared run queue/multi-worker execution are deliberately
+deferred. The state and persistence boundaries are kept replaceable, but only
+the single-process SQLite setup is implemented and supported today. Docker
+packaging of the agent is implemented as described below; web containerization
+and an authenticating proxy boundary are not included.
 
-## Container/Docker deployment (future option)
+## Container/Docker deployment (agent only)
 
-Docker is **not implemented**: there is no Dockerfile, `.dockerignore`, compose
-file or published image in this repository. The agent is already a self-contained
-unit with its own lockfile, build and start commands, so it can be packaged later
-without changes to the graph or protocol.
+For a step-by-step PowerShell runbook covering setup, stopping, disabling and
+deleting the container, and switching back to local mode, see
+[Docker runbook](docker-runbook.md).
 
-When packaging is implemented, the container will need:
+`apps/agent/Dockerfile`, `apps/agent/.dockerignore` and
+`apps/agent/compose.yaml` package the unchanged `dist/server.js` entrypoint for
+Docker Desktop (Windows, Linux engine). `apps/web` stays a local process on
+`:3000`. The multi-stage image builds on `node:24-bookworm-slim` with pnpm
+12.23.0, builds `better-sqlite3` and installs `sharp`'s Linux prebuilt binary,
+then keeps only production `node_modules`, `dist/` and `package.json` in the
+runner. Secrets are injected at runtime through `env_file`, never baked in.
 
-- `AGENT_HOST=0.0.0.0` so the listener is reachable from outside the container
-  (the default `127.0.0.1` binds to loopback only);
-- a writable volume mounted at `AGENT_DATA_DIR` (or an explicit
-  `AGENT_SQLITE_PATH`) to keep SQLite checkpoints across container restarts;
-- secrets (`OPENROUTER_API_KEY`, `AGENT_FILE_SERVICE_TOKEN`) passed as
-  environment variables or secrets — never baked into the image;
-- exactly one container instance per SQLite database (the lock file allows one
-  owning process).
+Container settings (hardening):
 
-A reverse proxy must provide authentication and TLS before any remote exposure;
-the agent endpoint itself still has no built-in auth.
+- `USER node` (uid 1000), `read_only: true`, `tmpfs: ["/tmp"]`,
+  `cap_drop: ["ALL"]`, `security_opt: ["no-new-privileges:true"]`,
+  `pids_limit: 256`, `mem_limit: 2g`, `restart: unless-stopped`;
+- port published only on `127.0.0.1:2024`;
+- `AGENT_HOST=0.0.0.0`, `AGENT_PORT=2024`, `AGENT_DATA_DIR=/data`,
+  `NODE_ENV=production` are set explicitly in compose `environment` so
+  `.env.docker` cannot override them;
+- `HEALTHCHECK` calls `GET http://127.0.0.1:2024/assistants/agent` via
+  `node -e "fetch(...)"` and checks `res.ok` (the slim image has no curl/wget);
+- named volume `agent-data` mounted at `/data` keeps
+  `/data/agent.sqlite` (plus WAL/SHM and the `.lock` file) across restarts.
+
+Setup:
+
+1. `cp apps/agent/.env.docker.example apps/agent/.env.docker` and fill in
+   `OPENROUTER_API_KEY` and `AGENT_FILE_SERVICE_TOKEN` (same value as in
+   `apps/web/.env.local`).
+2. In `apps/web/.env.local`, set
+   `NEXT_PUBLIC_APP_ORIGIN=http://host.docker.internal:3000` and restart
+   `npm run dev:web`.
+3. From the repository root:
+
+```bash
+npm run docker:agent:up     # build + start detached
+npm run docker:agent:logs   # follow logs
+npm run docker:agent:down   # stop and remove the container (volume is kept)
+```
+
+Start logs should show `Agent server listening on http://0.0.0.0:2024` and
+`SQLite state: /data/agent.sqlite (storage=sqlite)`;
+`curl http://127.0.0.1:2024/assistants/agent` returns `200`.
+
+Container env differences from local mode:
+
+| Variable | Container value | Reason |
+| --- | --- | --- |
+| `AGENT_CORS_ORIGINS` | `http://127.0.0.1:3000,http://localhost:3000` | Exact browser origin (the browser still opens the web at `127.0.0.1:3000`) |
+| `FETCH_FILE_ALLOWED_ORIGINS` | `http://host.docker.internal:3000` | Must match `NEXT_PUBLIC_APP_ORIGIN` and be reachable from the container |
+| `RUN_TELEMETRY_JSONL_PATH` | `/data/run-logs.jsonl` if used | Only `/data` (and `/tmp`) is writable under `read_only: true`; default console sink requires no path |
+
+The `host.docker.internal:host-gateway` extra host maps to the Windows host;
+on Linux Docker Engine the web dev server must also listen on the Docker bridge
+interface (or the equivalent host address must be allowlisted). Exactly one
+container may own the SQLite volume at a time. Owner-lock records the process
+start timestamp, so a killed container's lock with reused PID 1 is recognized
+as stale on the next start without manual `.lock` deletion.
+
+Docker isolates the agent process from the host; it is **not** a sandbox for
+model-driven tool execution, and secrets are readable by the process. A reverse
+proxy must provide authentication and TLS before any remote exposure; the agent
+endpoint itself still has no built-in auth.
 
 ## Using the SDK directly
 
@@ -194,3 +244,9 @@ webhooks, MCP, A2A and durable run replay are unsupported.
 | Threads disappeared after restart | You changed `AGENT_DATA_DIR` or started with a different working directory/database path |
 | A run failed after restart | Active in-process runs are not replayed; start the question again. Interrupted threads remain resumable |
 | Model profile error | Profile id is unknown/disabled or differs from the thread's persisted profile; start a new thread |
+| Container cannot reach the web (`DOWNLOAD_FAILED` / `TIMEOUT` on attachments) | `extra_hosts: host.docker.internal:host-gateway` is present, the local `dev:web` listens on an interface reachable from the bridge, and `NEXT_PUBLIC_APP_ORIGIN` equals `FETCH_FILE_ALLOWED_ORIGINS` (`http://host.docker.internal:3000`) |
+| `URL_NOT_ALLOWED` in Docker after switching modes | Set `NEXT_PUBLIC_APP_ORIGIN=http://host.docker.internal:3000`, restart `dev:web`, and start a **new thread**: old threads keep their saved `fetchUrl` with the previous origin |
+| `EADDRINUSE` when starting the container | A local agent or LangGraph Dev is already listening on `127.0.0.1:2024`; stop `pnpm --dir apps/agent start` / `npm run dev:agent` first |
+| `Data path is already owned...` in Docker | Another container owns the `agent-data` volume; stop it. A stale lock from a killed container with PID 1 is replaced automatically (lock stores the process start marker) |
+| Write error with `read_only: true` | SQLite and the lock live in `/data`, `sharp` uses memory/`/tmp`; if JSONL telemetry fails, set `RUN_TELEMETRY_JSONL_PATH=/data/run-logs.jsonl` (or use the default console sink) |
+| Linux Docker Engine: `host.docker.internal` or web unreachable from bridge | Ensure Docker provides `host-gateway` and the web dev server binds a bridge-reachable address; add the exact origin to `FETCH_FILE_ALLOWED_ORIGINS` |

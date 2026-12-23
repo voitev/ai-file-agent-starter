@@ -244,6 +244,33 @@ Root shortcuts: `npm run dev:web`, `npm run dev:agent`, `npm run verify`
 (web format/lint/typecheck/tests/build + agent typecheck, tests and build). The
 default agent command is `pnpm --dir apps/agent start`.
 
+### Quickstart: Docker agent + local web
+
+Only `apps/agent` runs in a container; `apps/web` stays a local process on
+`:3000`. Requires Docker Desktop (Windows) with the Linux engine running.
+
+1. Copy `apps/agent/.env.docker.example` to `apps/agent/.env.docker` and fill in
+   `OPENROUTER_API_KEY` and `AGENT_FILE_SERVICE_TOKEN` (the same value as in
+   `apps/web/.env.local`).
+2. In `apps/web/.env.local`, set
+   `NEXT_PUBLIC_APP_ORIGIN=http://host.docker.internal:3000` and restart
+   `npm run dev:web` (existing threads keep their old `fetchUrl`).
+3. From the repository root:
+
+```bash
+npm run docker:agent:up     # docker compose -f apps/agent/compose.yaml up -d --build
+npm run docker:agent:logs   # follow startup logs
+```
+
+The agent listens on `127.0.0.1:2024` inside a hardened container
+(`read_only`, `tmpfs /tmp`, `cap_drop: ALL`, `no-new-privileges`, `user node`,
+published only on loopback). SQLite state lives in the `agent-data` volume at
+`/data/agent.sqlite`, so threads and checkpoints survive restarts. Stop with
+`npm run docker:agent:down`. See the
+[Docker runbook](docs/docker-runbook.md) for step-by-step setup, stopping,
+removing the container and switching back to local mode, and
+[docs/agent-hosting.md](docs/agent-hosting.md) for configuration details.
+
 To run the file acceptance scenarios without your own files, generate the
 demo fixtures with `node scripts/make-demo-fixtures.mjs` and follow
 [docs/demo-scenarios.md](docs/demo-scenarios.md).
@@ -298,8 +325,10 @@ deploy time.
 - No virus scanning; uploaded content is untrusted.
 - The browser talks to the agent directly; login gates the UI and file
   access, not the agent endpoint. The own server is loopback-only by default
-  and has no built-in authentication; put it behind a trusted proxy before any
-  remote exposure.
+  (and the container publishes only `127.0.0.1:2024`) and has no built-in
+  authentication; put it behind a trusted proxy before any remote exposure.
+  Docker isolates the agent process from the host; it is not a sandbox for
+  model-driven tool execution, and secrets remain visible to the process.
 - DOCX tables are flattened to cell text in reading order.
 - Attachment tools read files through the chat app only; there is no
   shared filesystem between web and agent.
@@ -322,10 +351,13 @@ a single process behind an authenticating reverse proxy, plus the Next.js web
 app where convenient. Keep the agent port private, put the public origin in
 `AGENT_CORS_ORIGINS`, and keep secrets server-side.
 
-PostgreSQL, a shared run queue/worker model and Docker packaging are deferred.
-Do not scale the SQLite backend horizontally. Any future deployment still needs
-its own environment configuration and live smoke test; no public stand or paid
-LangSmith subscription is required for local use.
+Docker packaging of `apps/agent` is implemented via
+`apps/agent/compose.yaml` (see the Docker quickstart above). Web
+containerization, an authenticating proxy boundary, PostgreSQL and a shared
+run queue/worker model are not included. Do not scale the SQLite backend
+horizontally. Any deployment still needs its own environment configuration
+and live smoke test; no public stand or paid LangSmith subscription is
+required for local use.
 
 ## Repository topology
 

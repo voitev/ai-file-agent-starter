@@ -57,13 +57,13 @@ planned to close. This is the single roadmap for the starter.
 | Storage            | Supabase Storage (plus Supabase Auth/Postgres), Cloudflare R2 or S3 behind the same `FileStorage` interface; direct-to-Blob uploads for large files; retention/cleanup job by object age; an antivirus hook before `save()`                                                                                                                                                                                                                                                                                       |
 | Auth               | Per-user password hashes instead of one shared password; tester/admin roles; Auth.js or Supabase Auth with a user table; per-user quotas                                                                                                                                                                                                                                                                                                                                                                          |
 | File types         | XLSX (`fetch_spreadsheet`), PPTX; video preview/frames only, no transcription. DOCX and MD are already in the MVP                                                                                                                                                                                                                                                                                                                                                                                                 |
-| Agent hosting      | **SQLite MVP implemented:** own Node server, official embed routes, SQLite checkpointer and thread/run metadata, no LangSmith service, unchanged web SDK protocol. Deferred: PostgreSQL adapter, shared queue/multi-worker execution, authenticating proxy boundary, Docker packaging, retention/TTL and self-hosted tracing (Langfuse/OpenTelemetry) |
+| Agent hosting      | **SQLite MVP + Docker packaging implemented:** own Node server, official embed routes, SQLite checkpointer and thread/run metadata, no LangSmith service, unchanged web SDK protocol; `apps/agent/compose.yaml` runs the hardened agent container with a `/data` volume. Deferred: PostgreSQL adapter, shared queue/multi-worker execution, authenticating proxy boundary, web containerization, retention/TTL and self-hosted tracing (Langfuse/OpenTelemetry) |
 | Agent              | Domain sub-agents, a HITL tool that confirms before reading large files, structured outputs                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | Models & providers | **v1 implemented:** server-side registry with named profiles, env/model precedence, per-thread profile selection and runtime model swap (A/B). **D2 picker implemented web-only** from `NEXT_PUBLIC_AGENT_MODEL_PROFILES`. Next: public allowlist route/provider catalog, provider adapters beyond OpenRouter, per-role overrides                                                                                                                                                                                 |
 | Run telemetry      | **v1 implemented:** versioned segment contract, per-run events/usage/tools/HITL, console JSON and opt-in JSONL sinks, `preview` default and secret/base64 redaction (C). **D1 implemented:** compact per-request usage line in chat (model, tokens, wall-clock time, tool-call counts), derived web-side from loaded messages. Next: external/lab sinks, rotation/retention outside the starter, deployed endpoint verification                                                                                   |
 | Quality            | Playwright E2E for the demo scenarios; upload tests in CI for both apps                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 
-## Agent hosting — SQLite MVP implemented, hardening deferred
+## Agent hosting — SQLite MVP + Docker agent implemented, further hardening deferred
 
 The starter now runs the agent in its own Node process without LangSmith or
 LangGraph Agent Server. `pnpm --dir apps/agent start` composes the
@@ -88,14 +88,20 @@ Implemented boundaries:
   built-in auth and binds loopback by default. Any remote exposure needs an
   authenticating proxy and TLS.
 
+Implemented:
+
+- **Docker agent packaging** (`apps/agent/Dockerfile`, `.dockerignore`,
+  `compose.yaml`, `.env.docker.example`): hardened single-container agent with
+  `agent-data:/data` volume, loopback-only port and owner-lock that survives
+  PID reuse; web remains a local process.
+
 Deferred and still open:
 
 - PostgreSQL adapter behind the same persistence boundary;
 - shared run queue/worker model for multiple processes (SQLite must not scale
   horizontally);
 - public authentication/proxy setup and rate limiting;
-- Docker packaging (future option described in `docs/agent-hosting.md`),
-  mounted state volume and native-addon verification;
+- web containerization;
 - retention/cleanup/TTL and self-hosted tracing (Langfuse/OpenTelemetry).
 
 ## Follow-up designs
@@ -107,8 +113,9 @@ Deferred and still open:
   allowlist, locked per thread). Deferred: public profile allowlist route and
   provider catalog.
 - Agent hosting — SQLite MVP implemented (own Node server, unchanged UI
-  protocol); PostgreSQL, queue/multi-worker, proxy auth and Docker remain
-  deferred. See [Using and hosting the agent](agent-hosting.md).
+  protocol) plus Docker packaging of the agent; PostgreSQL, queue/multi-worker,
+  proxy auth and web containerization remain deferred. See
+  [Using and hosting the agent](agent-hosting.md).
 - [Model Lab — idea and architecture](model-lab-idea.md) — separate module
   consuming the starter's model registry and run logs to store traces, view
   them and compare branches/models.

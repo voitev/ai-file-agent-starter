@@ -2,7 +2,7 @@
 
 All notable changes to this starter template are documented here.
 
-## Unreleased
+## v0.2.0
 
 - feat: optional model-profile picker on new threads from the build-time
   `NEXT_PUBLIC_AGENT_MODEL_PROFILES` allowlist. "Default (server)" keeps the

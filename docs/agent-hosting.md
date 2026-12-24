@@ -25,7 +25,7 @@ Fill in at least:
 - `apps/web/.env.local`: `ALLOWED_EMAILS`, `DEMO_PASSWORD_HASH`, `AUTH_SECRET`.
 
 Generate the web secrets from `apps/web` as described in the
-[root quickstart](../../README.md#quickstart-local). The same
+[root quickstart](../README.md#quickstart-local). The same
 `AGENT_FILE_SERVICE_TOKEN` must be set in both `.env` files if attachments are
 used.
 
@@ -80,7 +80,7 @@ changing these values.
 ## Model profiles and telemetry
 
 Model profiles, environment variables and per-thread selection are unchanged
-from the [agent README](../../apps/agent/README.md#model-profiles). Set
+from the [agent README](../apps/agent/README.md#model-profiles). Set
 `AGENT_MODEL`, `VISION_MODEL`, `AUDIO_TRANSCRIPTION_MODEL` or
 `AGENT_MODEL_PROFILE` in `apps/agent/.env`, then restart the server. The web
 picker is enabled with `NEXT_PUBLIC_AGENT_MODEL_PROFILES`.

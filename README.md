@@ -144,10 +144,11 @@ sink should be used instead. `preview` is the default content mode. Secret-like 
 keys, Authorization/Bearer, cookies, service tokens, query secrets, data
 URIs/base64) are redacted before writing in every mode. `full` requires explicit
 opt-in and may still contain sensitive user content, so use it only for
-temporary debugging. The web app has no full telemetry viewer or model picker,
-but it shows a compact per-request usage line (model, tokens, wall-clock time,
-tool-call counts) derived from messages already loaded by the chat client; it
-does not read the sinks and needs no configuration. Inspect logs or set
+temporary debugging. The web app has no full telemetry viewer, but it does
+provide the build-time model profile picker described above and shows a compact
+per-request usage line (model, tokens, wall-clock time, tool-call counts)
+derived from messages already loaded by the chat client; it does not read the
+sinks and needs no configuration. Inspect logs or set
 `RUN_TELEMETRY_SINK=off` to disable telemetry. See
 [Run telemetry: how to use it](docs/run-telemetry.md) for JSONL viewing
 examples, `jq` recipes, record fields and content-mode details.
@@ -373,6 +374,7 @@ Details and the manual upstream sync procedure:
 ## Documentation
 
 - [Using and hosting the agent](docs/agent-hosting.md)
+- [Authoring your own agent](docs/agent-authoring.md)
 - [Demo scenarios](docs/demo-scenarios.md)
 - [Run telemetry: how to use it](docs/run-telemetry.md)
 - [Roadmap and extensions](docs/roadmap.md)

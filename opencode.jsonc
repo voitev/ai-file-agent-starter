@@ -13,7 +13,25 @@
       "next-devtools": {
         "type": "local",
         "command": ["npx", "-y", "next-devtools-mcp@0.4.2"]
+      },
+      // Context7 MCP: only `architecture-reviewer` is allowed to use it
+      // (see global deny below and the allow rules in its agent frontmatter).
+      "context7": {
+        "type": "remote",
+        "url": "https://mcp.context7.com/mcp",
+        "oauth": false,
+        "headers": {
+          "Authorization": "Bearer {env:CONTEXT7_API_KEY}"
+        }
       }
     }
-  }
+  },
+
+  // Deny Context7 for every agent by default; architecture-reviewer overrides
+  // these rules at the end of its own permissions (agent rules are appended last).
+  "permissions": [
+    { "action": "context7_*", "resource": "*", "effect": "deny" },
+    { "action": "opencode_list_mcp_resources", "resource": "context7", "effect": "deny" },
+    { "action": "opencode_read_mcp_resource", "resource": "context7:*", "effect": "deny" }
+  ]
 }

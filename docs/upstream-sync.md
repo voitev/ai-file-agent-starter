@@ -179,3 +179,10 @@ At `v0.1.0` the backend `master` was force-updated on GitHub with explicit
 owner approval because two docs-only commits had landed in the showcase after
 the seed import (`3d75627` → `12dd628`). Prefer fast-forward exports next time;
 force push only by explicit owner decision.
+
+At `v0.2.0` both showcase branches are fast-forward exports from monorepo
+commit `15e662b`: `voitev/deep-agents-ui` `main` → `230dde6` (`apps/web`) and
+`voitev/deep-agent-server` `master` → `4ef1027` (`apps/agent`). These exports
+include model profiles, run telemetry, the SQLite agent server, the pnpm
+migration, Docker packaging, the authoring guide and the verified agent
+dependency updates. No force push was needed.

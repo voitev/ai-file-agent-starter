@@ -204,8 +204,8 @@ importers:
         specifier: ^0.4.25
         version: 0.4.30(@langchain/core@1.5.6(openai@7.77.0(ws@8.23.3)(zod@4.6.7))(ws@8.23.3))(ws@8.23.3)(zod@4.6.7)
       better-sqlite3:
-        specifier: 12.11.1
-        version: 12.11.1
+        specifier: 13.2.0
+        version: 13.2.0
       deepagents:
         specifier: ^1.17.0
         version: 1.17.3(@langchain/core@1.5.6(openai@7.77.0(ws@8.23.3)(zod@4.6.7))(ws@8.23.3))(@langchain/langgraph-checkpoint@1.2.3(@langchain/core@1.5.6(openai@7.77.0(ws@8.23.3)(zod@4.6.7))(ws@8.23.3)))(@langchain/langgraph-sdk@1.17.0(@langchain/core@1.5.6(openai@7.77.0(ws@8.23.3)(zod@4.6.7))(ws@8.23.3)))(@langchain/langgraph@1.8.1(@langchain/core@1.5.6(openai@7.77.0(ws@8.23.3)(zod@4.6.7))(ws@8.23.3))(zod@4.6.7))(@langchain/openai@1.9.0(@langchain/core@1.5.6(openai@7.77.0(ws@8.23.3)(zod@4.6.7))(ws@8.23.3))(ws@8.23.3))(langchain@1.6.6(@langchain/core@1.5.6(openai@7.77.0(ws@8.23.3)(zod@4.6.7))(ws@8.23.3))(openai@7.77.0(ws@8.23.3)(zod@4.6.7))(ws@8.23.3))(langsmith@0.16.1(openai@7.77.0(ws@8.23.3)(zod@4.6.7))(ws@8.23.3))
@@ -1060,6 +1060,10 @@ packages:
     resolution: {integrity: sha512-dq9AtApgg5PGFtBzPFSBl3HZQjHok5gaQCM6zh2Yk0aSmDCs1CbnVI8/HgASQkNKsWFpseIO9beg5xxpYhbIfA==}
     engines: {node: 20.x || 22.x || 23.x || 24.x || 25.x || 26.x}
 
+  better-sqlite3@13.2.0:
+    resolution: {integrity: sha512-Z8Q/9x/uNyKxA1v4FNodyItRVRw1TeKBrmj32JhxhR0ceNcBY+wMobt/Bv7M7TzwPAXjnZRtNaEsATnUZSKWZQ==}
+    engines: {node: '>=22'}
+
   bindings@1.5.0:
     resolution: {integrity: sha512-p2q/t/mhvuOj/UeLlV6566GD/guowlr0hHxClI0W9m7MWYkL1F0hLo+0Aexs9HSPCtR1SXQ0TD3MMKrXZajbiQ==}
 
@@ -1629,6 +1633,10 @@ packages:
   node-abi@3.104.0:
     resolution: {integrity: sha512-J2lVAHTQ8v1J7hl2k1eX70d/Fm+HE1EyUes2dOew59JgBlAW6NB7DABI8kdrgRPehhepJd18p1ivekA8BF7AOg==}
     engines: {node: '>=10'}
+
+  node-addon-api@8.9.2:
+    resolution: {integrity: sha512-VijLXbi3UACN69I0JVXJsX4tjACjNoQDgv2gTF6sx2wWEi8tkSg2eX8p5gSIFi8z2+DL3oHmY6OyKce38SDolg==}
+    engines: {node: ^18 || ^20 || >= 21}
 
   node-releases@2.0.69:
     resolution: {integrity: sha512-d5F42lBs2joQkGNrIMVwWvM9wfSqvU/a3Lg+1GJMbNhflgOE6riYjwjkfCyNzNpvblWPeLIUn5Z78Rx6mAGXBg==}
@@ -2849,6 +2857,10 @@ snapshots:
       bindings: 1.5.0
       prebuild-install: 7.1.3
 
+  better-sqlite3@13.2.0:
+    dependencies:
+      node-addon-api: 8.9.2
+
   bindings@1.5.0:
     dependencies:
       file-uri-to-path: 1.0.0
@@ -3349,6 +3361,8 @@ snapshots:
   node-abi@3.104.0:
     dependencies:
       semver: 7.8.6
+
+  node-addon-api@8.9.2: {}
 
   node-releases@2.0.69: {}
 

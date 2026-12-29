@@ -37,7 +37,7 @@
   "devDependencies": {
     "@langchain/langgraph-checkpoint": "1.2.3",
     "@langchain/langgraph-cli": "^1.8.0",
-    "@langchain/langgraph-sdk": "1.17.0",
+    "@langchain/langgraph-sdk": "1.18.3",
     "@types/better-sqlite3": "9.6.0",
     "@types/node": "26.6.6",
     "tsx": "4.23.16",

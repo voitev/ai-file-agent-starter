@@ -208,7 +208,7 @@ importers:
         version: 13.2.0
       deepagents:
         specifier: ^1.17.0
-        version: 1.17.3(@langchain/core@1.5.6(openai@7.77.0(ws@8.23.3)(zod@4.6.7))(ws@8.23.3))(@langchain/langgraph-checkpoint@1.2.3(@langchain/core@1.5.6(openai@7.77.0(ws@8.23.3)(zod@4.6.7))(ws@8.23.3)))(@langchain/langgraph-sdk@1.17.0(@langchain/core@1.5.6(openai@7.77.0(ws@8.23.3)(zod@4.6.7))(ws@8.23.3)))(@langchain/langgraph@1.8.1(@langchain/core@1.5.6(openai@7.77.0(ws@8.23.3)(zod@4.6.7))(ws@8.23.3))(zod@4.6.7))(@langchain/openai@1.9.0(@langchain/core@1.5.6(openai@7.77.0(ws@8.23.3)(zod@4.6.7))(ws@8.23.3))(ws@8.23.3))(langchain@1.6.6(@langchain/core@1.5.6(openai@7.77.0(ws@8.23.3)(zod@4.6.7))(ws@8.23.3))(openai@7.77.0(ws@8.23.3)(zod@4.6.7))(ws@8.23.3))(langsmith@0.16.1(openai@7.77.0(ws@8.23.3)(zod@4.6.7))(ws@8.23.3))
+        version: 1.17.3(@langchain/core@1.5.6(openai@7.77.0(ws@8.23.3)(zod@4.6.7))(ws@8.23.3))(@langchain/langgraph-checkpoint@1.2.3(@langchain/core@1.5.6(openai@7.77.0(ws@8.23.3)(zod@4.6.7))(ws@8.23.3)))(@langchain/langgraph-sdk@1.17.0(@langchain/core@1.5.6(openai@7.77.0(ws@8.23.3)(zod@4.6.7))(ws@8.23.3)))(@langchain/langgraph@1.8.1(@langchain/core@1.5.6(openai@7.77.0(ws@8.23.3)(zod@4.6.7))(ws@8.23.3))(zod@4.6.7))(@langchain/openai@1.9.0(@langchain/core@1.5.6(openai@7.77.0(ws@8.23.3)(zod@4.6.7))(ws@8.23.3))(ws@8.23.3))(langchain@1.6.13(@langchain/core@1.5.6(openai@7.77.0(ws@8.23.3)(zod@4.6.7))(ws@8.23.3))(openai@7.77.0(ws@8.23.3)(zod@4.6.7))(ws@8.23.3))(langsmith@0.16.1(openai@7.77.0(ws@8.23.3)(zod@4.6.7))(ws@8.23.3))
       dotenv:
         specifier: ^18.0.10
         version: 18.0.10
@@ -216,8 +216,8 @@ importers:
         specifier: 4.13.16
         version: 4.13.16
       langchain:
-        specifier: 1.6.6
-        version: 1.6.6(@langchain/core@1.5.6(openai@7.77.0(ws@8.23.3)(zod@4.6.7))(ws@8.23.3))(openai@7.77.0(ws@8.23.3)(zod@4.6.7))(ws@8.23.3)
+        specifier: 1.6.13
+        version: 1.6.13(@langchain/core@1.5.6(openai@7.77.0(ws@8.23.3)(zod@4.6.7))(ws@8.23.3))(openai@7.77.0(ws@8.23.3)(zod@4.6.7))(ws@8.23.3)
       mammoth:
         specifier: ^1.13.1
         version: 1.13.1
@@ -1422,11 +1422,11 @@ packages:
   kuler@2.0.0:
     resolution: {integrity: sha512-Xq9nH7KlWZmXAtodXDDRE7vs6DU1gTU8zYDHDiWLSip45Egwq3plLHzPn27NgvzL2r1LMPC1vdqh98sQxtqj4A==}
 
-  langchain@1.6.6:
-    resolution: {integrity: sha512-/BWplLnjxDxbffyosRCYShCYOqVLusao/syOuHgdEnngg0yAhAH4rfkX3AzqFjCbZyG+0xwF2IwCg1la2FQjgg==}
+  langchain@1.6.13:
+    resolution: {integrity: sha512-U7JhYYxvKbDvmXH9qbJlQiTP5i/v/bQyK7VYhdPamD2MaGFoSmHOKg8BbHWnBMbbwC2pEGlSPED+7NQkz3+Hkg==}
     engines: {node: '>=20'}
     peerDependencies:
-      '@langchain/core': ^1.4.1
+      '@langchain/core': ^1.5.6
 
   langsmith@0.11.8:
     resolution: {integrity: sha512-rAskvQCNjwGqwjA9fOJGugZ1vLB66yaivxWGSTA9ldtF9+P00gvXH1DEr0kW798cyUyBlZolFO0kPb//zDNc7w==}
@@ -2889,14 +2889,14 @@ snapshots:
 
   deep-extend@0.6.0: {}
 
-  deepagents@1.17.3(@langchain/core@1.5.6(openai@7.77.0(ws@8.23.3)(zod@4.6.7))(ws@8.23.3))(@langchain/langgraph-checkpoint@1.2.3(@langchain/core@1.5.6(openai@7.77.0(ws@8.23.3)(zod@4.6.7))(ws@8.23.3)))(@langchain/langgraph-sdk@1.17.0(@langchain/core@1.5.6(openai@7.77.0(ws@8.23.3)(zod@4.6.7))(ws@8.23.3)))(@langchain/langgraph@1.8.1(@langchain/core@1.5.6(openai@7.77.0(ws@8.23.3)(zod@4.6.7))(ws@8.23.3))(zod@4.6.7))(@langchain/openai@1.9.0(@langchain/core@1.5.6(openai@7.77.0(ws@8.23.3)(zod@4.6.7))(ws@8.23.3))(ws@8.23.3))(langchain@1.6.6(@langchain/core@1.5.6(openai@7.77.0(ws@8.23.3)(zod@4.6.7))(ws@8.23.3))(openai@7.77.0(ws@8.23.3)(zod@4.6.7))(ws@8.23.3))(langsmith@0.16.1(openai@7.77.0(ws@8.23.3)(zod@4.6.7))(ws@8.23.3)):
+  deepagents@1.17.3(@langchain/core@1.5.6(openai@7.77.0(ws@8.23.3)(zod@4.6.7))(ws@8.23.3))(@langchain/langgraph-checkpoint@1.2.3(@langchain/core@1.5.6(openai@7.77.0(ws@8.23.3)(zod@4.6.7))(ws@8.23.3)))(@langchain/langgraph-sdk@1.17.0(@langchain/core@1.5.6(openai@7.77.0(ws@8.23.3)(zod@4.6.7))(ws@8.23.3)))(@langchain/langgraph@1.8.1(@langchain/core@1.5.6(openai@7.77.0(ws@8.23.3)(zod@4.6.7))(ws@8.23.3))(zod@4.6.7))(@langchain/openai@1.9.0(@langchain/core@1.5.6(openai@7.77.0(ws@8.23.3)(zod@4.6.7))(ws@8.23.3))(ws@8.23.3))(langchain@1.6.13(@langchain/core@1.5.6(openai@7.77.0(ws@8.23.3)(zod@4.6.7))(ws@8.23.3))(openai@7.77.0(ws@8.23.3)(zod@4.6.7))(ws@8.23.3))(langsmith@0.16.1(openai@7.77.0(ws@8.23.3)(zod@4.6.7))(ws@8.23.3)):
     dependencies:
       '@langchain/core': 1.5.6(openai@7.77.0(ws@8.23.3)(zod@4.6.7))(ws@8.23.3)
       '@langchain/langgraph': 1.8.1(@langchain/core@1.5.6(openai@7.77.0(ws@8.23.3)(zod@4.6.7))(ws@8.23.3))(zod@4.6.7)
       '@langchain/langgraph-checkpoint': 1.2.3(@langchain/core@1.5.6(openai@7.77.0(ws@8.23.3)(zod@4.6.7))(ws@8.23.3))
       '@langchain/langgraph-sdk': 1.17.0(@langchain/core@1.5.6(openai@7.77.0(ws@8.23.3)(zod@4.6.7))(ws@8.23.3))
       fast-glob: 3.3.3
-      langchain: 1.6.6(@langchain/core@1.5.6(openai@7.77.0(ws@8.23.3)(zod@4.6.7))(ws@8.23.3))(openai@7.77.0(ws@8.23.3)(zod@4.6.7))(ws@8.23.3)
+      langchain: 1.6.13(@langchain/core@1.5.6(openai@7.77.0(ws@8.23.3)(zod@4.6.7))(ws@8.23.3))(openai@7.77.0(ws@8.23.3)(zod@4.6.7))(ws@8.23.3)
       langsmith: 0.16.1(openai@7.77.0(ws@8.23.3)(zod@4.6.7))(ws@8.23.3)
       micromatch: 4.0.8
       yaml: 2.9.1
@@ -3148,7 +3148,7 @@ snapshots:
 
   kuler@2.0.0: {}
 
-  langchain@1.6.6(@langchain/core@1.5.6(openai@7.77.0(ws@8.23.3)(zod@4.6.7))(ws@8.23.3))(openai@7.77.0(ws@8.23.3)(zod@4.6.7))(ws@8.23.3):
+  langchain@1.6.13(@langchain/core@1.5.6(openai@7.77.0(ws@8.23.3)(zod@4.6.7))(ws@8.23.3))(openai@7.77.0(ws@8.23.3)(zod@4.6.7))(ws@8.23.3):
     dependencies:
       '@langchain/core': 1.5.6(openai@7.77.0(ws@8.23.3)(zod@4.6.7))(ws@8.23.3)
       '@langchain/langgraph': 1.8.1(@langchain/core@1.5.6(openai@7.77.0(ws@8.23.3)(zod@4.6.7))(ws@8.23.3))(zod@4.6.7)
